@@ -31,6 +31,12 @@ import { isSourceMode, textModeForPath, type TextMode } from '../shared/text-mod
 import { renameAction } from '../shared/rename-mode'
 import { readSourceText, writeSourceText, type SourceTextFormat } from '../shared/source-text'
 import {
+  DEFAULT_TEXT_ENCODING,
+  textEncodingLabel,
+  type TextEncoding,
+} from '../shared/text-encoding'
+import type { TextCommand } from '../shared/text-command'
+import {
   PlainTextEditor,
   type PlainTextEditorHandle,
   type TextCursorPosition,
@@ -159,7 +165,12 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
   )
   const sourceRef = useRef<PlainTextEditorHandle | null>(null)
   const sourceTextRef = useRef('')
-  const sourceFormatRef = useRef<SourceTextFormat>({ bom: false, eol: '\n', trailingNewline: true })
+  const sourceFormatRef = useRef<SourceTextFormat>({
+    bom: false,
+    eol: '\n',
+    trailingNewline: true,
+    encoding: DEFAULT_TEXT_ENCODING,
+  })
   const sourceMode = isSourceMode(textMode)
   // bumped on every CodeMirror doc change so the ribbon's undo/redo state re-renders
   const [sourceRev, setSourceRev] = useState(0)
@@ -174,6 +185,7 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
     bom: false,
     eol: '\n',
     trailingNewline: true,
+    encoding: DEFAULT_TEXT_ENCODING,
   })
   const [cursorPosition, setCursorPosition] = useState<TextCursorPosition>({ line: 1, column: 1 })
   const [gotoOpen, setGotoOpen] = useState(false)
@@ -236,6 +248,8 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
 
   const statusRef = useRef<LoadStatus>('loading')
   const dirtyRef = useRef(false)
+  /** text was edited (not just the encoding/EOL choice), so a re-decode would lose it */
+  const contentDirtyRef = useRef(false)
   const savingRef = useRef(false)
   const [roundTripEnabled] = useState(roundTripMarkdownEnabled)
   const originalSourceRef = useRef<MarkdownSourceSnapshot | undefined>(undefined)
@@ -273,6 +287,16 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
   )
 
   const markDirty = useCallback(() => {
+    contentDirtyRef.current = true
+    if (statusRef.current !== 'ready' || dirtyRef.current) return
+    dirtyRef.current = true
+    setDirty(true)
+    setSaveState('idle')
+    window.markdownApi.setDirty(true)
+  }, [])
+
+  /** encoding/EOL choice changed: dirty, but a further re-decode may still replace it */
+  const markFormatDirty = useCallback(() => {
     if (statusRef.current !== 'ready' || dirtyRef.current) return
     dirtyRef.current = true
     setDirty(true)
@@ -423,8 +447,10 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
    * end up on one surface because of the path it happened to be renamed to.
    */
   const loadFromPath = useCallback(
-    (path: string, raw: string) => {
-      diskTextRef.current = raw
+    (path: string, raw: string, meta?: { encoding: TextEncoding; bom: boolean }) => {
+      // Text tabs compare disk changes on the normalized buffer; a save writes
+      // the same bytes the reader sees, so keep the comparison text canonical.
+      diskTextRef.current = forceText ? readSourceText(raw).text : raw
       overwriteRef.current = false
       setDiskNotice(null)
       const mode = modeForPath(path)
@@ -435,7 +461,8 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
       setSourceViewOpen(false)
       if (isSourceMode(mode)) {
         // source files keep their own bytes; the block editor never sees them
-        const { text, format } = readSourceText(raw)
+        const { text, format } = readSourceText(raw, meta?.encoding)
+        if (meta) format.bom = meta.bom
         sourceTextRef.current = text
         sourceFormatRef.current = format
         setSourceFormat(format)
@@ -469,7 +496,7 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
       setFmText(inner)
       setFmOpen(inner !== '')
     },
-    [editor, roundTripEnabled, modeForPath],
+    [editor, roundTripEnabled, modeForPath, forceText],
   )
 
   useEffect(() => {
@@ -480,9 +507,18 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
         const path = await window.markdownApi.consumePending()
         if (cancelled) return
         if (path) {
-          const raw = await window.markdownApi.readFile(path)
-          if (cancelled) return
-          loadFromPath(path, raw)
+          if (forceText) {
+            const decoded = await window.markdownApi.readTextFile(path)
+            if (cancelled) return
+            loadFromPath(path, decoded.text, {
+              encoding: decoded.encoding,
+              bom: decoded.bom,
+            })
+          } else {
+            const raw = await window.markdownApi.readFile(path)
+            if (cancelled) return
+            loadFromPath(path, raw)
+          }
           jumpToWikiFragment(path)
         } else {
           envelopeRef.current = { ...EMPTY_ENVELOPE }
@@ -500,7 +536,7 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
     return () => {
       cancelled = true
     }
-  }, [editor, roundTripEnabled, loadFromPath, jumpToWikiFragment])
+  }, [editor, roundTripEnabled, loadFromPath, jumpToWikiFragment, forceText])
 
   const onFrontmatterChange = useCallback(
     (inner: string) => {
@@ -535,10 +571,15 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
           mode,
           overwrite: overwriteRef.current,
           // a plain-text tab's first save offers .txt, never the .md default
-          ...(forceText ? { defaultExtension: 'txt' } : {}),
+          ...(forceText
+            ? {
+                defaultExtension: 'txt',
+                encoding: sourceFormatRef.current.encoding,
+              }
+            : {}),
         })
         if (result.ok && 'path' in result) {
-          diskTextRef.current = written
+          diskTextRef.current = forceText ? readSourceText(written).text : written
           overwriteRef.current = false
           setDiskNotice(null)
           // an edit that landed mid-write is still unsaved
@@ -546,6 +587,7 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
           setFilePath(result.path)
           if (unchanged) {
             dirtyRef.current = false
+            contentDirtyRef.current = false
             setDirty(false)
             window.markdownApi.setDirty(false)
             setSaveState('saved')
@@ -748,6 +790,7 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
           setFilePath(result.path)
           if (unchanged) {
             dirtyRef.current = false
+            contentDirtyRef.current = false
             setDirty(false)
             window.markdownApi.setDirty(false)
             setSaveState('saved')
@@ -776,7 +819,7 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
 
   /** another program wrote the file: swap the text in, keep caret and scroll, leave undo history alone */
   const reloadFromDisk = useCallback(
-    (path: string, raw: string) => {
+    (path: string, raw: string, meta?: { encoding: TextEncoding; bom: boolean }) => {
       const current = editorRef.current
       const caret = current?.state.selection.from ?? 1
       const scrollTop = scrollRef.current?.scrollTop ?? 0
@@ -784,8 +827,8 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
       statusRef.current = 'loading'
       const mode = modeForPath(path)
       try {
-        loadFromPath(path, raw)
-        if (isSourceMode(mode)) sourceRef.current?.setDoc(readSourceText(raw).text)
+        loadFromPath(path, raw, meta)
+        if (isSourceMode(mode)) sourceRef.current?.setDoc(readSourceText(raw, meta?.encoding).text)
       } finally {
         statusRef.current = 'ready'
       }
@@ -801,6 +844,7 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
         if (scrollRef.current) scrollRef.current.scrollTop = scrollTop
       })
       dirtyRef.current = false
+      contentDirtyRef.current = false
       setDirty(false)
       window.markdownApi.setDirty(false)
       setSaveState('idle')
@@ -813,11 +857,23 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
     if (!path) return
     try {
       window.markdownApi.ackFileChangedOnDisk()
-      reloadFromDisk(path, await window.markdownApi.readFile(path))
+      if (forceText) {
+        const format = sourceFormatRef.current
+        const decoded = await window.markdownApi.readTextFile(path, {
+          encoding: format.encoding,
+          bom: format.bom,
+        })
+        reloadFromDisk(path, decoded.text, {
+          encoding: decoded.encoding,
+          bom: decoded.bom,
+        })
+      } else {
+        reloadFromDisk(path, await window.markdownApi.readFile(path))
+      }
     } catch (err) {
       console.error('[markdown] reload from disk failed:', err)
     }
-  }, [reloadFromDisk])
+  }, [reloadFromDisk, forceText])
 
   const keepMine = useCallback(() => {
     overwriteRef.current = true
@@ -1055,6 +1111,70 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
     if (sourceRef.current?.goToLine(line)) setGotoOpen(false)
   }, [gotoValue])
 
+  /** Re-decode the open file with another encoding (or set the save encoding for an untitled buffer). */
+  const switchEncoding = useCallback(
+    async (encoding: TextEncoding, bom: boolean, mode: 'convert' | 'reopen') => {
+      if (!sourceMode) return
+      if (mode === 'convert' || !filePathRef.current) {
+        // Keep the text as it is and write it in the chosen encoding next save.
+        const format = { ...sourceFormatRef.current, encoding, bom }
+        sourceFormatRef.current = format
+        setSourceFormat(format)
+        markFormatDirty()
+        return
+      }
+      if (contentDirtyRef.current) {
+        showToast(t('encodingNeedsSave'), 'error')
+        return
+      }
+      try {
+        const decoded = await window.markdownApi.readTextFile(filePathRef.current, {
+          encoding,
+          bom,
+        })
+        const { text, format } = readSourceText(decoded.text, decoded.encoding)
+        format.bom = decoded.bom
+        sourceFormatRef.current = format
+        setSourceFormat(format)
+        sourceTextRef.current = text
+        setDocStats(statsOf(text))
+        sourceRef.current?.setDoc(text)
+        markFormatDirty()
+      } catch (err) {
+        console.error('[markdown] reopen with encoding failed:', err)
+        showToast(t('encodingReadFailed'), 'error')
+      }
+    },
+    [markFormatDirty, sourceMode, t],
+  )
+
+  /** The text is already normalized in the editor; saving converts the line breaks. */
+  const switchEol = useCallback(
+    (eol: SourceTextFormat['eol']) => {
+      if (!sourceMode) return
+      if (sourceFormatRef.current.eol === eol) return
+      const format = { ...sourceFormatRef.current, eol }
+      sourceFormatRef.current = format
+      setSourceFormat(format)
+      markFormatDirty()
+    },
+    [markFormatDirty, sourceMode],
+  )
+
+  useEffect(
+    () =>
+      window.markdownApi.onTextCommand((command: TextCommand) => {
+        if (command.type === 'encoding') {
+          void switchEncoding(command.encoding, command.bom, command.mode)
+        } else if (command.type === 'eol') {
+          switchEol(command.eol)
+        } else {
+          sourceRef.current?.applyTransform(command.action)
+        }
+      }),
+    [switchEncoding, switchEol],
+  )
+
   useEffect(() => {
     const offSave = window.markdownApi.onSaveRequest((mode) => {
       void (async () => {
@@ -1112,16 +1232,29 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
       void (async () => {
         try {
           if (changedPath !== filePathRef.current || statusRef.current !== 'ready') return
-          const raw = await window.markdownApi.readFile(changedPath)
-          if (changedPath !== filePathRef.current || raw === diskTextRef.current) return
+          let raw: string
+          let meta: { encoding: TextEncoding; bom: boolean } | undefined
+          if (forceText) {
+            const format = sourceFormatRef.current
+            const decoded = await window.markdownApi.readTextFile(changedPath, {
+              encoding: format.encoding,
+              bom: format.bom,
+            })
+            raw = decoded.text
+            meta = { encoding: decoded.encoding, bom: decoded.bom }
+          } else {
+            raw = await window.markdownApi.readFile(changedPath)
+          }
+          const comparable = forceText ? readSourceText(raw).text : raw
+          if (changedPath !== filePathRef.current || comparable === diskTextRef.current) return
           const dirtyNow = dirtyRef.current || savingRef.current
           if (dirtyNow) {
-            diskTextRef.current = raw
+            diskTextRef.current = comparable
             setDiskNotice('changed')
             awaitingUser = true
             return
           }
-          reloadFromDisk(changedPath, raw)
+          reloadFromDisk(changedPath, raw, meta)
         } catch (err) {
           console.error('[markdown] reload after external change failed:', err)
         } finally {
@@ -1145,11 +1278,23 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
       }
       void (async () => {
         try {
-          const raw = await window.markdownApi.readFile(newPath)
-          // loadFromPath replaces the content with addToHistory off, so the
-          // old surface's undo stack cannot walk back into a document that
-          // has a different shape now
-          loadFromPath(newPath, raw)
+          if (forceText) {
+            const format = sourceFormatRef.current
+            const decoded = await window.markdownApi.readTextFile(newPath, {
+              encoding: format.encoding,
+              bom: format.bom,
+            })
+            loadFromPath(newPath, decoded.text, {
+              encoding: decoded.encoding,
+              bom: decoded.bom,
+            })
+          } else {
+            const raw = await window.markdownApi.readFile(newPath)
+            // loadFromPath replaces the content with addToHistory off, so the
+            // old surface's undo stack cannot walk back into a document that
+            // has a different shape now
+            loadFromPath(newPath, raw)
+          }
         } catch (err) {
           console.error('[markdown] reload after rename failed:', err)
         }
@@ -1211,6 +1356,7 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
     toggleSource,
     loadFromPath,
     reloadFromDisk,
+    forceText,
     t,
   ])
 
@@ -1474,8 +1620,8 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
             <div className="status-right">
               {sourceMode && (
                 <span className="status-item status-text-meta" title={t('textEndOfLine')}>
-                  {sourceFormat.eol === '\r\n' ? 'CRLF' : 'LF'} · UTF-8
-                  {sourceFormat.bom ? ' BOM' : ''}
+                  {sourceFormat.eol === '\r\n' ? 'CRLF' : sourceFormat.eol === '\r' ? 'CR' : 'LF'} ·{' '}
+                  {textEncodingLabel(sourceFormat.encoding, sourceFormat.bom)}
                 </span>
               )}
               {statusText && (

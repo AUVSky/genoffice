@@ -62,7 +62,12 @@ describe('source text round-trip', () => {
     const raw = '\uFEFFline one\r\nline two'
     const { text, format } = readSourceText(raw)
     expect(text).toBe('line one\nline two')
-    expect(format).toEqual({ bom: true, eol: '\r\n', trailingNewline: false })
+    expect(format).toEqual({
+      bom: true,
+      eol: '\r\n',
+      trailingNewline: false,
+      encoding: 'utf-8',
+    })
     expect(writeSourceText(text.replace('two', 'TWO'), format)).toBe('\uFEFFline one\r\nline TWO')
   })
 
@@ -101,11 +106,17 @@ describe('source text round-trip', () => {
     expect(writeSourceText(text, format)).toBe('a\r\nb\r\nc\r\n')
   })
 
-  it('normalises a CR-only file to LF, since that is its dominant style', () => {
+  it('preserves a CR-only file as CR', () => {
+    // classic Mac line breaks are shown and written back as CR, not rewritten
     const { text, format } = readSourceText('a\rb\r')
-    expect(format).toEqual({ bom: false, eol: '\n', trailingNewline: true })
+    expect(format).toEqual({
+      bom: false,
+      eol: '\r',
+      trailingNewline: true,
+      encoding: 'utf-8',
+    })
     expect(text).toBe('a\nb\n')
-    expect(writeSourceText(text, format)).toBe('a\nb\n')
+    expect(writeSourceText(text, format)).toBe('a\rb\r')
   })
 
   it('does not let a pasted CRLF change the file’s own line endings', () => {

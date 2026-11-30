@@ -3,6 +3,7 @@ import type { Lang } from '@genoffice/i18n'
 import { installDropOpenBridge } from '@genoffice/electron-utils/drop-open'
 import { MARKDOWN_CHANNELS } from '../shared/ipc'
 import { normalizeMarkdownTheme, type MarkdownTheme } from '../shared/markdown-theme'
+import type { TextCommand } from '../shared/text-command'
 import type {
   AutoSaveDefault,
   DocTheme,
@@ -29,6 +30,8 @@ const api: MarkdownApi = {
   headlessExportDone: (result: { ok: boolean; error?: string }) =>
     ipcRenderer.send(MARKDOWN_CHANNELS.headlessExportDone, result),
   readFile: (path) => ipcRenderer.invoke(MARKDOWN_CHANNELS.readFile, path),
+  readTextFile: (path, options) =>
+    ipcRenderer.invoke(MARKDOWN_CHANNELS.readTextFile, { path, ...options }),
   save: (request) => ipcRenderer.invoke(MARKDOWN_CHANNELS.save, request),
   setDirty: (dirty) => ipcRenderer.send(MARKDOWN_CHANNELS.dirtyChanged, dirty),
   onSaveRequest: (handler) => {
@@ -86,6 +89,11 @@ const api: MarkdownApi = {
     const listener = () => handler()
     ipcRenderer.on(MARKDOWN_CHANNELS.printRequest, listener)
     return () => ipcRenderer.removeListener(MARKDOWN_CHANNELS.printRequest, listener)
+  },
+  onTextCommand: (handler) => {
+    const listener = (_e: Electron.IpcRendererEvent, command: TextCommand) => handler(command)
+    ipcRenderer.on(MARKDOWN_CHANNELS.textCommand, listener)
+    return () => ipcRenderer.removeListener(MARKDOWN_CHANNELS.textCommand, listener)
   },
   exportDocx: (request) => ipcRenderer.invoke(MARKDOWN_CHANNELS.exportDocx, request),
   exportPdf: (request) => ipcRenderer.invoke(MARKDOWN_CHANNELS.exportPdf, request),

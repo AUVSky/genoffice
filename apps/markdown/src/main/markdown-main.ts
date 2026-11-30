@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, join, relative, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import * as iconv from 'iconv-lite'
 import {
   BrowserWindow,
   WebContentsView,
@@ -52,6 +53,13 @@ import {
 } from './asset-lifecycle'
 import { createMarkdownConversionSession, writeMarkdownConversion } from './conversion-lifecycle'
 import { normalizeMarkdownTheme, type MarkdownTheme } from '../shared/markdown-theme'
+import {
+  bomBytes,
+  DEFAULT_TEXT_ENCODING,
+  iconvName,
+  isTextEncoding,
+  type TextEncoding,
+} from '../shared/text-encoding'
 import { MARKDOWN_CHANNELS, MAX_PASTED_IMAGE_BYTES } from '../shared/ipc'
 import type {
   WikiBacklink,
@@ -78,6 +86,8 @@ import type {
   ImageExportPreparation,
   ExportResult,
   ImageData,
+  ReadTextFileRequest,
+  ReadTextFileResult,
   SaveMarkdownRequest,
   SaveMarkdownResult,
   SaveMode,
@@ -673,8 +683,60 @@ export function markdownSaveToPath(contents: WebContents, filePath: string): Pro
   })
 }
 
-async function writeTextAtomic(path: string, text: string): Promise<void> {
-  await atomicWriteFile(path, Buffer.from(text, 'utf8'))
+async function writeTextAtomic(path: string, text: string, encoding?: TextEncoding): Promise<void> {
+  const bytes = encoding ? iconv.encode(text, iconvName(encoding)) : Buffer.from(text, 'utf8')
+  await atomicWriteFile(path, bytes)
+}
+
+/** Remove the BOM a file of this encoding may carry; the reader's intent decides whether it returns on save. */
+function stripEncodingBom(
+  bytes: Buffer,
+  encoding: TextEncoding,
+): { body: Buffer; hadBom: boolean } {
+  const prefix = Buffer.from(bomBytes(encoding))
+  if (
+    prefix.length > 0 &&
+    bytes.length >= prefix.length &&
+    bytes.subarray(0, prefix.length).equals(prefix)
+  ) {
+    return { body: bytes.subarray(prefix.length), hadBom: true }
+  }
+  return { body: bytes, hadBom: false }
+}
+
+/**
+ * Decode a Text tab's bytes. No explicit encoding: trust a BOM, then strict
+ * UTF-8, then GB18030 (the legacy Chinese code page this internal build sees
+ * most often). The reader can always reopen with another encoding.
+ */
+function decodeTextBytes(
+  bytes: Buffer,
+  requested?: { encoding: TextEncoding; bom: boolean },
+): ReadTextFileResult {
+  if (requested) {
+    const { body } = stripEncodingBom(bytes, requested.encoding)
+    return {
+      text: iconv.decode(body, iconvName(requested.encoding)),
+      encoding: requested.encoding,
+      bom: requested.bom,
+    }
+  }
+  for (const encoding of ['utf-8', 'utf-16le', 'utf-16be'] as const) {
+    const { body, hadBom } = stripEncodingBom(bytes, encoding)
+    if (hadBom) {
+      return { text: iconv.decode(body, iconvName(encoding)), encoding, bom: true }
+    }
+  }
+  try {
+    new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+    return {
+      text: iconv.decode(bytes, iconvName(DEFAULT_TEXT_ENCODING)),
+      encoding: DEFAULT_TEXT_ENCODING,
+      bom: false,
+    }
+  } catch {
+    return { text: iconv.decode(bytes, iconvName('gb18030')), encoding: 'gb18030', bom: false }
+  }
 }
 
 /**
@@ -822,6 +884,19 @@ function registerMarkdownIpc(): void {
   })
 
   ipcMain.handle(
+    MARKDOWN_CHANNELS.readTextFile,
+    async (e, request: ReadTextFileRequest): Promise<ReadTextFileResult> => {
+      const path = request?.path
+      if (typeof path !== 'string' || !allowedByWc.get(e.sender.id)?.has(path)) {
+        throw new Error('markdown: path not granted to this view')
+      }
+      const bytes = await readFile(path)
+      const encoding = isTextEncoding(request.encoding) ? request.encoding : undefined
+      return decodeTextBytes(bytes, encoding ? { encoding, bom: request.bom === true } : undefined)
+    },
+  )
+
+  ipcMain.handle(
     MARKDOWN_CHANNELS.resolveWikiLinks,
     async (_e, request: WikiLinkResolveRequest): Promise<Record<string, WikiLinkResolved>> => {
       const fromPath = typeof request?.fromPath === 'string' ? request.fromPath : ''
@@ -926,6 +1001,7 @@ function registerMarkdownIpc(): void {
         )
         if (target === 'canceled') return done({ ok: true, canceled: true })
         if (!target) return done({ ok: false, error: 'markdown: no save target' })
+        const encoding = isTextEncoding(request.encoding) ? request.encoding : undefined
         const currentPath = pathAtRequest
         const isNewPath = currentPath !== target
         const imageSources = [...(request.imageSources ?? [])]
@@ -948,7 +1024,7 @@ function registerMarkdownIpc(): void {
         }
         watcher?.beginOwnWrite()
         try {
-          await writeTextAtomic(target, textToWrite)
+          await writeTextAtomic(target, textToWrite, encoding)
         } catch (error) {
           if (prepared) await rollbackPreparedSaveAsAssets(prepared).catch(() => {})
           throw error

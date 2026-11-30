@@ -39,7 +39,9 @@ import { json } from '@codemirror/lang-json'
 import { tags } from '@lezer/highlight'
 import type { FindTarget } from '@genoffice/ui'
 import type { TextMode } from '../../shared/text-mode'
+import type { TextTransformAction } from '../../shared/text-command'
 import { buildFindTarget, findHighlight } from './plain-find'
+import { transformBlock } from './text-transforms'
 
 /** Marks the load dispatch so replacing the buffer is not read back as a user edit */
 const Loaded = Annotation.define<boolean>()
@@ -117,11 +119,15 @@ const eolMarkExtension = (label: string) =>
   )
 
 /** the characters CodeMirror's own highlightSpecialChars does not cover */
-function invisibleCharacterExtensions(show: boolean, eol: '\n' | '\r\n', bom: boolean): Extension {
+function invisibleCharacterExtensions(
+  show: boolean,
+  eol: '\n' | '\r\n' | '\r',
+  bom: boolean,
+): Extension {
   if (!show) return []
   return [
     highlightWhitespace(),
-    eolMarkExtension(eol === '\r\n' ? 'CRLF' : 'LF'),
+    eolMarkExtension(eol === '\r\n' ? 'CRLF' : eol === '\r' ? 'CR' : 'LF'),
     ...(bom
       ? [
           EditorView.decorations.of(
@@ -146,6 +152,8 @@ export interface PlainTextEditorHandle {
   findTarget(): FindTarget | null
   /** put the caret at the start of a 1-based line and reveal it */
   goToLine(line: number): boolean
+  /** Text-menu edit: case, indentation, sorting, or a line operation */
+  applyTransform(action: TextTransformAction): boolean
 }
 
 export interface TextCursorPosition {
@@ -163,7 +171,7 @@ interface Props {
   /** soft-wrap long lines; off scrolls horizontally like Notepad++ */
   wordWrap: boolean
   /** the file's line endings, shown at every line end while whitespace is on */
-  eol: '\n' | '\r\n'
+  eol: '\n' | '\r\n' | '\r'
   /** the file has a UTF-8 BOM; shown at the start while whitespace is on */
   bom: boolean
   onCursor?: (position: TextCursorPosition) => void
@@ -328,6 +336,87 @@ export const PlainTextEditor = forwardRef<PlainTextEditorHandle, Props>(function
       view.dispatch({
         selection: { anchor: location.from },
         effects: EditorView.scrollIntoView(location.from, { y: 'center' }),
+      })
+      view.focus()
+      return true
+    },
+    applyTransform(action) {
+      const view = viewRef.current
+      if (!view) return false
+      const doc = view.state.doc
+      const selection = view.state.selection.main
+      const firstLine = doc.lineAt(selection.from)
+      const lastLine = doc.lineAt(selection.to)
+
+      if (action === 'duplicate-line') {
+        const block = doc.sliceString(firstLine.from, lastLine.to)
+        const insertAt = lastLine.to
+        view.dispatch({
+          changes: { from: insertAt, insert: `\n${block}` },
+          selection: { anchor: insertAt + 1 },
+          userEvent: 'input',
+        })
+        view.focus()
+        return true
+      }
+      if (action === 'delete-line') {
+        let from = firstLine.from
+        let to = lastLine.to
+        if (to < doc.length) to += 1
+        else if (from > 0) from -= 1
+        view.dispatch({
+          changes: { from, to, insert: '' },
+          selection: { anchor: Math.min(from, doc.length - (to - from)) },
+          userEvent: 'input',
+        })
+        view.focus()
+        return true
+      }
+      if (action === 'move-line-up') {
+        if (firstLine.number <= 1) return false
+        const previous = doc.line(firstLine.number - 1)
+        const block = doc.sliceString(firstLine.from, lastLine.to)
+        const previousText = doc.sliceString(previous.from, previous.to)
+        view.dispatch({
+          changes: {
+            from: previous.from,
+            to: lastLine.to,
+            insert: `${block}\n${previousText}`,
+          },
+          selection: { anchor: previous.from },
+          userEvent: 'input',
+        })
+        view.focus()
+        return true
+      }
+      if (action === 'move-line-down') {
+        if (lastLine.number >= doc.lines) return false
+        const next = doc.line(lastLine.number + 1)
+        const block = doc.sliceString(firstLine.from, lastLine.to)
+        const nextText = doc.sliceString(next.from, next.to)
+        view.dispatch({
+          changes: {
+            from: firstLine.from,
+            to: next.to,
+            insert: `${nextText}\n${block}`,
+          },
+          selection: { anchor: firstLine.from + nextText.length + 1 },
+          userEvent: 'input',
+        })
+        view.focus()
+        return true
+      }
+
+      // block transforms work on whole lines: the selection's lines, or the document
+      const from = selection.empty ? 0 : firstLine.from
+      const to = selection.empty ? doc.length : lastLine.to
+      const source = doc.sliceString(from, to)
+      const next = transformBlock(source, action)
+      if (next === source) return false
+      view.dispatch({
+        changes: { from, to, insert: next },
+        selection: { anchor: from },
+        userEvent: 'input',
       })
       view.focus()
       return true

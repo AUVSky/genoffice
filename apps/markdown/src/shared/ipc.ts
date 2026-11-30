@@ -1,11 +1,17 @@
 import type { Lang } from '@genoffice/i18n'
 import type { ExportImageMime } from './export-image-mime'
+import type { TextEncoding } from './text-encoding'
+import type { TextCommand } from './text-command'
 
 export const MAX_PASTED_IMAGE_BYTES = 50 * 1024 * 1024
 
 export const MARKDOWN_CHANNELS = {
   consumePending: 'markdown:consume-pending',
   readFile: 'markdown:read-file',
+  /** decode a Text tab's bytes with the chosen (or detected) encoding */
+  readTextFile: 'markdown:read-text-file',
+  /** shell Text menu → focused Text tab */
+  textCommand: 'markdown:text-command',
   resolveWikiLinks: 'markdown:resolve-wiki-links',
   /** remember the `#fragment` of a wiki link, so the note opens on its heading */
   rememberWikiFragment: 'markdown:remember-wiki-fragment',
@@ -208,6 +214,22 @@ export interface SaveMarkdownRequest {
   defaultExtension?: string
   /** write even though the file changed on disk since it was loaded or last saved */
   overwrite?: boolean
+  /** Text tabs: encode the written bytes in this encoding instead of UTF-8 */
+  encoding?: TextEncoding
+}
+
+export interface ReadTextFileRequest {
+  path: string
+  /** absent = detect from the BOM, then UTF-8, then GB18030 */
+  encoding?: TextEncoding
+  /** the BOM the reader wants; only meaningful with an explicit encoding */
+  bom?: boolean
+}
+
+export interface ReadTextFileResult {
+  text: string
+  encoding: TextEncoding
+  bom: boolean
 }
 
 export type SaveMarkdownResult =
@@ -309,6 +331,11 @@ export interface MarkdownApi {
   headlessExportDone(result: { ok: boolean; error?: string }): void
   /** Read the file as UTF-8 text. Only paths granted to this view are allowed */
   readFile(path: string): Promise<string>
+  /** Text tabs: read and decode with a chosen encoding (or detect one) */
+  readTextFile(
+    path: string,
+    options?: { encoding?: TextEncoding; bom?: boolean },
+  ): Promise<ReadTextFileResult>
   /**
    * Write the document text. With a granted file path the write is atomic
    * (tmp + rename); untitled documents and mode 'saveAs' go through a main-process
@@ -363,6 +390,8 @@ export interface MarkdownApi {
   onExportRequest(handler: (format: ExportFormat) => void): () => void
   /** Shell menu Print → renderer builds the print HTML and opens the system print dialog */
   onPrintRequest(handler: () => void): () => void
+  /** Shell Text menu → encoding / line endings / transform commands */
+  onTextCommand(handler: (command: TextCommand) => void): () => void
   exportDocx(request: ExportDocxRequest): Promise<ExportResult>
   exportPdf(request: ExportPdfRequest): Promise<ExportResult>
   prepareImageExport(request: Omit<ExportPdfRequest, 'outPath'>): Promise<ImageExportPreparation>
