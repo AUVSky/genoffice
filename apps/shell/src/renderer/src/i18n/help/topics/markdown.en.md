@@ -1,12 +1,13 @@
 # The Markdown editor
 
-The Markdown editor opens .md / .markdown — and .txt / .json, straight into source view — with a source + rendered-preview experience.
+The Markdown editor opens .md / .markdown and .json, straight into source view, with a source + rendered-preview experience. A .txt opens in its own **Text** editor tab.
 
 - **Open**: from the start screen or File ▸ Open.
 - **Edit**: plain-text editing; GFM extensions (tables, task lists, strikethrough, autolinks) render in the preview.
 - **Preview**: live; relative assets like images resolve next to the document.
 - **Saving**: byte-faithful — BOM, CRLF and the presence of a trailing newline are preserved; an unmodified save does not rewrite the file.
 - **Find & replace**: ctrl+F searches the source; Replace All writes back.
+- **.txt Text tab**: spaces, tabs, LF/CRLF line endings and a BOM are visible; the toolbar carries Find, Go to Line, Word Wrap and Show Whitespace, and the status bar reports Ln/Col, line endings and UTF-8/BOM.
 
 ## The toolbar
 
@@ -43,4 +44,4 @@ The ribbon carries a **Source** toggle (localized with the app). Turn it on and 
 - **Editing is byte-faithful.** A save from source view produces the same bytes a save from the editor does — BOM, CRLF and the presence of a trailing newline all survive.
 - **It is the same document.** Toggle back and forth freely; the source is the editor's own text, not a copy that has to be merged.
 - **The formatting toolbar is unavailable** while it is open, because most of those buttons insert editor constructs that only mean something in the rendered side. It comes back when you close the view.
-- **.txt and .json** open here directly in source view: there is nothing to render, so the source _is_ the document.
+- **.json** opens here directly in source view: there is nothing to render, so the source _is_ the document.
