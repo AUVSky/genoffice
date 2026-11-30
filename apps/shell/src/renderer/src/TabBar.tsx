@@ -124,6 +124,18 @@ function MarkdownIcon() {
   )
 }
 
+/* same artwork as the home screen's file-txt.svg asset */
+function TextIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 240 240" fill="none" aria-hidden="true">
+      <rect width="240" height="240" rx="48" fill="#64748B" />
+      <rect x="60" y="78" width="120" height="18" rx="9" fill="#fff" />
+      <rect x="60" y="111" width="84" height="18" rx="9" fill="#fff" />
+      <rect x="60" y="144" width="102" height="18" rx="9" fill="#fff" />
+    </svg>
+  )
+}
+
 const KIND_ICON: Record<TabSummary['kind'], ReactElement> = {
   home: <HomeIcon />,
   docs: <DocIcon />,
@@ -131,6 +143,7 @@ const KIND_ICON: Record<TabSummary['kind'], ReactElement> = {
   slides: <SlideIcon />,
   pdf: <PdfIcon />,
   markdown: <MarkdownIcon />,
+  text: <TextIcon />,
   help: <HelpIcon />,
 }
 

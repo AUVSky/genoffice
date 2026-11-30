@@ -54,6 +54,7 @@ export function runTabDocumentAction(
       else deps.savePdf(contents)
       break
     case 'markdown':
+    case 'text':
       if (action === 'print') deps.printMarkdown(contents)
       else deps.saveMarkdown(contents, action)
       break

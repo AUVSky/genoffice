@@ -23,20 +23,32 @@ function localeBlock(locale: string): string {
   return end < 0 ? rest : rest.slice(0, end)
 }
 
+function filterTextIn(locale: string): string {
+  const value = localeBlock(locale).match(/filterText: '([^']*)'/)?.[1]
+  if (value === undefined) throw new Error(`no filterText in the ${locale} block`)
+  return value
+}
+
 function filterMarkdownIn(locale: string): string {
   const value = localeBlock(locale).match(/filterMarkdown: '([^']*)'/)?.[1]
   if (value === undefined) throw new Error(`no filterMarkdown in the ${locale} block`)
   return value
 }
 
-describe('the text-file dialog filter', () => {
+describe('the text-file dialog filters', () => {
   it('is Portuguese in the pt block', () => {
-    expect(filterMarkdownIn('pt')).toBe('Arquivos de texto (Markdown, TXT, JSON)')
+    expect(filterTextIn('pt')).toBe('Arquivos de texto')
   })
 
   it('is still Spanish in the es block', () => {
     // the es string is correct there; fixing pt must not "fix" es as well
-    expect(filterMarkdownIn('es')).toBe('Archivos de texto (Markdown, TXT, JSON)')
+    expect(filterTextIn('es')).toBe('Archivos de texto')
+  })
+
+  it('does not claim .txt under the Markdown/JSON filter', () => {
+    for (const locale of ['pt', 'es']) {
+      expect(filterMarkdownIn(locale)).toBe('Markdown / JSON')
+    }
   })
 })
 

@@ -6,7 +6,7 @@ describe('appForPath', () => {
   it('routes the markdown app at every extension it opens', () => {
     expect(appForPath('/x/notes.md')).toBe('markdown')
     expect(appForPath('/x/notes.markdown')).toBe('markdown')
-    expect(appForPath('/x/notes.txt')).toBe('markdown')
+    expect(appForPath('/x/notes.txt')).toBe('text')
     expect(appForPath('/x/data.json')).toBe('markdown')
   })
 
@@ -64,10 +64,12 @@ describe('renameStaysInApp', () => {
     expect(renameStaysInApp('/x/notes.md', 'notes.xyz')).toBe(false)
   })
 
-  it('allows a rename that stays inside the text app', () => {
+  it('allows a rename that stays inside the same editor', () => {
     expect(renameStaysInApp('/x/notes.md', 'notes.markdown')).toBe(true)
-    expect(renameStaysInApp('/x/notes.txt', 'notes.md')).toBe(true)
-    expect(renameStaysInApp('/x/data.json', 'data.txt')).toBe(true)
+    expect(renameStaysInApp('/x/data.json', 'data.md')).toBe(true)
+    expect(renameStaysInApp('/x/notes.txt', 'notes.txt.txt')).toBe(true)
+    expect(renameStaysInApp('/x/notes.txt', 'notes.md')).toBe(false)
+    expect(renameStaysInApp('/x/data.json', 'data.txt')).toBe(false)
   })
 
   it('keeps a rename inside every other app too', () => {

@@ -751,6 +751,15 @@ describe('file path bookkeeping', () => {
         return lastCreatedView(createMarkdownView)
       },
     },
+    {
+      kind: 'text',
+      file: '/tmp/one.txt',
+      renamed: '/tmp/two.txt',
+      open: () => {
+        manager.openTextTab('/tmp/one.txt')
+        return lastCreatedView(createMarkdownView)
+      },
+    },
   ]
 
   it.each(RENAMABLE)('a rename reports the $kind view', (c) => {
@@ -839,6 +848,9 @@ describe('file path bookkeeping', () => {
     expect(manager.findSlidesTabByPath('/canonical/file')).toBe(slidesId)
     expect(manager.findPdfTabByPath('/REAL/FILE')).toBe(pdfId)
     expect(manager.findMarkdownTabByPath('/canonical/file')).toBe(markdownId)
+    const textId = seedTab('text', '/real/note.txt')
+    expect(manager.findTextTabByPath('/real/note.txt')).toBe(textId)
+    expect(manager.findTextTabByPath('/canonical/file')).toBeUndefined()
     expect(manager.findDocsTabByPath('/missing')).toBeUndefined()
     expect(manager.findDocsTabByPath()).toBeUndefined()
   })
@@ -913,10 +925,27 @@ describe('detach / attach (Open in New Window, tear-off, dock)', () => {
     const slides = manager.openSlidesTab()
     const pdf = manager.openPdfTab('/tmp/scan.pdf')
     const markdown = manager.openMarkdownTab()
-    for (const id of [docs, sheets, slides, pdf, markdown])
+    const text = manager.openTextTab()
+    for (const id of [docs, sheets, slides, pdf, markdown, text])
       expect(manager.canDetachTab(id)).toBe(true)
     expect(manager.canDetachTab('home')).toBe(false)
     expect(manager.canDetachTab('nope')).toBe(false)
+  })
+
+  it('opens a plain-text tab through the markdown renderer in text mode', () => {
+    const id = manager.openTextTab('/tmp/notes.txt')
+    expect(createMarkdownView).toHaveBeenLastCalledWith('/tmp/notes.txt', { text: true })
+    expect(manager.list().find((t) => t.id === id)).toMatchObject({
+      kind: 'text',
+      title: 'notes.txt',
+      active: true,
+    })
+    const untitled = manager.openTextTab()
+    expect(createMarkdownView).toHaveBeenLastCalledWith(undefined, { text: true })
+    expect(manager.list().find((t) => t.id === untitled)).toMatchObject({
+      kind: 'text',
+      title: 'Text',
+    })
   })
 
   it('attaches a view back as a new, active tab at the requested slot', () => {

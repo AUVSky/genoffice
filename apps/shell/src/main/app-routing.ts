@@ -8,16 +8,21 @@ const XLSX_RE = /\.(xlsx|xlsm|xls|csv|tsv|ods|ots)$/i
 const PPTX_RE = /\.(pptx|ppt|odp|otp)$/i
 const PDF_RE = /\.pdf$/i
 
+const PLAIN_TEXT_RE = /\.txt$/i
+const MARKDOWN_RE = /\.(md|markdown|json)$/i
+
+/** every extension that opens in a text surface (plain text or Markdown source) */
 const TEXT_RE = /\.(md|markdown|txt|json)$/i
 
-export { DOCX_RE, XLSX_RE, PPTX_RE, PDF_RE, TEXT_RE }
+export { DOCX_RE, XLSX_RE, PPTX_RE, PDF_RE, PLAIN_TEXT_RE, MARKDOWN_RE, TEXT_RE }
 
 export function appForPath(path: string): DocumentTabKind | undefined {
   if (DOCX_RE.test(path)) return 'docs'
   if (XLSX_RE.test(path)) return 'sheets'
   if (PPTX_RE.test(path)) return 'slides'
   if (PDF_RE.test(path)) return 'pdf'
-  if (TEXT_RE.test(path)) return 'markdown'
+  if (PLAIN_TEXT_RE.test(path)) return 'text'
+  if (MARKDOWN_RE.test(path)) return 'markdown'
   return undefined
 }
 

@@ -49,6 +49,8 @@ import menuPdfIcon1x from './assets/menu-pdf.png?asset'
 import menuPdfIcon2x from './assets/menu-pdf@2x.png?asset'
 import menuMdIcon1x from './assets/menu-md.png?asset'
 import menuMdIcon2x from './assets/menu-md@2x.png?asset'
+import menuTxtIcon1x from './assets/menu-txt.png?asset'
+import menuTxtIcon2x from './assets/menu-txt@2x.png?asset'
 import menuHomeIcon1x from './assets/menu-home.png?asset'
 import menuHomeIcon2x from './assets/menu-home@2x.png?asset'
 import { createI18n, isLang, normalizeLang, setUiLang, type Lang } from '@genoffice/i18n'
@@ -231,7 +233,15 @@ import {
   statPathEntriesAsync,
 } from './recent-files'
 import { isMoveSource, isUserVisibleFile, type FileTargetSources } from './file-targets'
-import { DOCX_RE, PDF_RE, PPTX_RE, TEXT_RE, XLSX_RE, renameStaysInApp } from './app-routing'
+import {
+  DOCX_RE,
+  MARKDOWN_RE,
+  PDF_RE,
+  PLAIN_TEXT_RE,
+  PPTX_RE,
+  XLSX_RE,
+  renameStaysInApp,
+} from './app-routing'
 import { isSameFile, pdfSaveAsTarget, isValidRawRenameName } from './rename-validation'
 import {
   FolderWatcher,
@@ -567,10 +577,12 @@ const tMain = createI18n({
     untitledDoc: '未命名文档',
     untitledDeck: '未命名演示文稿',
     untitledMarkdown: '未命名 Markdown',
+    untitledText: '未命名文本',
     untitledHtml: '未命名 HTML',
     untitledPdf: '未命名 PDF',
     menuNewSlide: 'PPT',
     menuNewMarkdown: 'Markdown',
+    menuNewText: '文本',
     menuNewHtml: 'HTML',
     menuNewPdf: 'PDF',
     menuExportPdf: '导出为 PDF…',
@@ -595,7 +607,8 @@ const tMain = createI18n({
     filterWord: 'Word 文档',
     filterExcel: 'Excel 工作簿',
     filterPpt: 'PowerPoint 演示文稿',
-    filterMarkdown: '文本文件 (Markdown, TXT, JSON)',
+    filterMarkdown: 'Markdown / JSON',
+    filterText: '文本文件',
     filterHtml: 'HTML 文档',
     filterPdf: 'PDF 文档',
     errBadArgs: '参数无效',
@@ -692,10 +705,12 @@ const tMain = createI18n({
     untitledDoc: 'Untitled Document',
     untitledDeck: 'Untitled Presentation',
     untitledMarkdown: 'Untitled Markdown',
+    untitledText: 'Untitled Text',
     untitledHtml: 'Untitled HTML',
     untitledPdf: 'Untitled PDF',
     menuNewSlide: 'PPT',
     menuNewMarkdown: 'Markdown',
+    menuNewText: 'Text',
     menuNewHtml: 'HTML',
     menuNewPdf: 'PDF',
     menuExportPdf: 'Export as PDF…',
@@ -716,7 +731,8 @@ const tMain = createI18n({
     filterWord: 'Word Documents',
     filterExcel: 'Excel Workbooks',
     filterPpt: 'PowerPoint Presentations',
-    filterMarkdown: 'Text Files (Markdown, TXT, JSON)',
+    filterMarkdown: 'Markdown / JSON',
+    filterText: 'Text Files',
     filterHtml: 'HTML Documents',
     filterPdf: 'PDF Documents',
     errBadArgs: 'Invalid arguments',
@@ -819,10 +835,12 @@ const tMain = createI18n({
     untitledDoc: 'Tài liệu chưa có tiêu đề',
     untitledDeck: 'Bản trình bày chưa có tiêu đề',
     untitledMarkdown: 'Markdown chưa có tiêu đề',
+    untitledText: 'Văn bản chưa có tiêu đề',
     untitledHtml: 'HTML chưa có tiêu đề',
     untitledPdf: 'PDF chưa có tiêu đề',
     menuNewSlide: 'PPT',
     menuNewMarkdown: 'Markdown',
+    menuNewText: 'Văn bản',
     menuNewHtml: 'HTML',
     menuNewPdf: 'PDF',
     menuExportPdf: 'Xuất dưới dạng PDF…',
@@ -847,7 +865,8 @@ const tMain = createI18n({
     filterWord: 'Tài liệu Word',
     filterExcel: 'Sổ làm việc Excel',
     filterPpt: 'Bản trình bày PowerPoint',
-    filterMarkdown: 'Tệp văn bản (Markdown, TXT, JSON)',
+    filterMarkdown: 'Markdown / JSON',
+    filterText: 'Tệp văn bản',
     filterHtml: 'Tài liệu HTML',
     filterPdf: 'Tài liệu PDF',
     errBadArgs: 'Đối số không hợp lệ',
@@ -954,10 +973,12 @@ const tMain = createI18n({
     untitledDoc: 'Adsız Belge',
     untitledDeck: 'Adsız Sunu',
     untitledMarkdown: 'Adsız Markdown',
+    untitledText: 'Adsız metin',
     untitledHtml: 'Adsız HTML',
     untitledPdf: 'Adsız PDF',
     menuNewSlide: 'PPT',
     menuNewMarkdown: 'Markdown',
+    menuNewText: 'Metin',
     menuNewHtml: 'HTML',
     menuNewPdf: 'PDF',
     menuExportPdf: 'PDF Olarak Dışa Aktar…',
@@ -978,7 +999,8 @@ const tMain = createI18n({
     filterWord: 'Word Belgeleri',
     filterExcel: 'Excel Çalışma Kitapları',
     filterPpt: 'PowerPoint Sunuları',
-    filterMarkdown: 'Metin Dosyaları (Markdown, TXT, JSON)',
+    filterMarkdown: 'Markdown / JSON',
+    filterText: 'Metin dosyaları',
     filterHtml: 'HTML Belgeleri',
     filterPdf: 'PDF Belgeleri',
     errBadArgs: 'Geçersiz bağımsız değişkenler',
@@ -1084,10 +1106,12 @@ const tMain = createI18n({
     untitledDoc: 'Névtelen dokumentum',
     untitledDeck: 'Névtelen bemutató',
     untitledMarkdown: 'Névtelen Markdown',
+    untitledText: 'Névtelen szöveg',
     untitledHtml: 'Névtelen HTML',
     untitledPdf: 'Névtelen PDF',
     menuNewSlide: 'PPT',
     menuNewMarkdown: 'Markdown',
+    menuNewText: 'Szöveg',
     menuNewHtml: 'HTML',
     menuNewPdf: 'PDF',
     menuExportPdf: 'Exportálás PDF-ként…',
@@ -1108,7 +1132,8 @@ const tMain = createI18n({
     filterWord: 'Word-dokumentumok',
     filterExcel: 'Excel-munkafüzetek',
     filterPpt: 'PowerPoint-bemutatók',
-    filterMarkdown: 'Szöveges fájlok (Markdown, TXT, JSON)',
+    filterMarkdown: 'Markdown / JSON',
+    filterText: 'Szövegfájlok',
     filterHtml: 'HTML-dokumentumok',
     filterPdf: 'PDF-dokumentumok',
     errBadArgs: 'Érvénytelen argumentumok',
@@ -1211,10 +1236,12 @@ const tMain = createI18n({
     untitledDoc: '無題のドキュメント',
     untitledDeck: '無題のプレゼンテーション',
     untitledMarkdown: '無題の Markdown',
+    untitledText: '無題のテキスト',
     untitledHtml: '無題の HTML',
     untitledPdf: '無題の PDF',
     menuNewSlide: 'PPT',
     menuNewMarkdown: 'Markdown',
+    menuNewText: 'テキスト',
     menuNewHtml: 'HTML',
     menuNewPdf: 'PDF',
     menuExportPdf: 'PDF として書き出す…',
@@ -1239,7 +1266,8 @@ const tMain = createI18n({
     filterWord: 'Word 文書',
     filterExcel: 'Excel ブック',
     filterPpt: 'PowerPoint プレゼンテーション',
-    filterMarkdown: 'テキストファイル (Markdown, TXT, JSON)',
+    filterMarkdown: 'Markdown / JSON',
+    filterText: 'テキストファイル',
     filterHtml: 'HTML ドキュメント',
     filterPdf: 'PDF ドキュメント',
     errBadArgs: '引数が無効です',
@@ -1342,10 +1370,12 @@ const tMain = createI18n({
     untitledDoc: '제목 없는 문서',
     untitledDeck: '제목 없는 프레젠테이션',
     untitledMarkdown: '제목 없는 Markdown',
+    untitledText: '제목 없는 텍스트',
     untitledHtml: '제목 없는 HTML',
     untitledPdf: '제목 없는 PDF',
     menuNewSlide: 'PPT',
     menuNewMarkdown: 'Markdown',
+    menuNewText: '텍스트',
     menuNewHtml: 'HTML',
     menuNewPdf: 'PDF',
     menuExportPdf: 'PDF로 내보내기…',
@@ -1370,7 +1400,8 @@ const tMain = createI18n({
     filterWord: 'Word 문서',
     filterExcel: 'Excel 통합 문서',
     filterPpt: 'PowerPoint 프레젠테이션',
-    filterMarkdown: '텍스트 파일 (Markdown, TXT, JSON)',
+    filterMarkdown: 'Markdown / JSON',
+    filterText: '텍스트 파일',
     filterHtml: 'HTML 문서',
     filterPdf: 'PDF 문서',
     errBadArgs: '잘못된 인수입니다',
@@ -1472,10 +1503,12 @@ const tMain = createI18n({
     untitledDoc: 'Document sans titre',
     untitledDeck: 'Présentation sans titre',
     untitledMarkdown: 'Markdown sans titre',
+    untitledText: 'Texte sans titre',
     untitledHtml: 'HTML sans titre',
     untitledPdf: 'PDF sans titre',
     menuNewSlide: 'PPT',
     menuNewMarkdown: 'Markdown',
+    menuNewText: 'Texte',
     menuNewHtml: 'HTML',
     menuNewPdf: 'PDF',
     menuExportPdf: 'Exporter en PDF…',
@@ -1500,7 +1533,8 @@ const tMain = createI18n({
     filterWord: 'Documents Word',
     filterExcel: 'Classeurs Excel',
     filterPpt: 'Présentations PowerPoint',
-    filterMarkdown: 'Fichiers texte (Markdown, TXT, JSON)',
+    filterMarkdown: 'Markdown / JSON',
+    filterText: 'Fichiers texte',
     filterHtml: 'Documents HTML',
     filterPdf: 'Documents PDF',
     errBadArgs: 'Arguments non valides',
@@ -1604,10 +1638,12 @@ const tMain = createI18n({
     untitledDoc: 'Unbenanntes Dokument',
     untitledDeck: 'Unbenannte Präsentation',
     untitledMarkdown: 'Unbenanntes Markdown',
+    untitledText: 'Unbenannter Text',
     untitledHtml: 'Unbenanntes HTML',
     untitledPdf: 'Unbenanntes PDF',
     menuNewSlide: 'PPT',
     menuNewMarkdown: 'Markdown',
+    menuNewText: 'Text',
     menuNewHtml: 'HTML',
     menuNewPdf: 'PDF',
     menuExportPdf: 'Als PDF exportieren…',
@@ -1632,7 +1668,8 @@ const tMain = createI18n({
     filterWord: 'Word-Dokumente',
     filterExcel: 'Excel-Arbeitsmappen',
     filterPpt: 'PowerPoint-Präsentationen',
-    filterMarkdown: 'Textdateien (Markdown, TXT, JSON)',
+    filterMarkdown: 'Markdown / JSON',
+    filterText: 'Textdateien',
     filterHtml: 'HTML-Dokumente',
     filterPdf: 'PDF-Dokumente',
     errBadArgs: 'Ungültige Argumente',
@@ -1737,10 +1774,12 @@ const tMain = createI18n({
     untitledDoc: 'Documento sin título',
     untitledDeck: 'Presentación sin título',
     untitledMarkdown: 'Markdown sin título',
+    untitledText: 'Texto sin título',
     untitledHtml: 'HTML sin título',
     untitledPdf: 'PDF sin título',
     menuNewSlide: 'PPT',
     menuNewMarkdown: 'Markdown',
+    menuNewText: 'Texto',
     menuNewHtml: 'HTML',
     menuNewPdf: 'PDF',
     menuExportPdf: 'Exportar como PDF…',
@@ -1765,7 +1804,8 @@ const tMain = createI18n({
     filterWord: 'Documentos de Word',
     filterExcel: 'Libros de Excel',
     filterPpt: 'Presentaciones de PowerPoint',
-    filterMarkdown: 'Archivos de texto (Markdown, TXT, JSON)',
+    filterMarkdown: 'Markdown / JSON',
+    filterText: 'Archivos de texto',
     filterHtml: 'Documentos HTML',
     filterPdf: 'Documentos PDF',
     errBadArgs: 'Argumentos no válidos',
@@ -1869,10 +1909,12 @@ const tMain = createI18n({
     untitledDoc: 'เอกสารไม่มีชื่อ',
     untitledDeck: 'งานนำเสนอไม่มีชื่อ',
     untitledMarkdown: 'Markdown ไม่มีชื่อ',
+    untitledText: 'ข้อความไม่มีชื่อ',
     untitledHtml: 'HTML ไม่มีชื่อ',
     untitledPdf: 'PDF ไม่มีชื่อ',
     menuNewSlide: 'PPT',
     menuNewMarkdown: 'Markdown',
+    menuNewText: 'ข้อความ',
     menuNewHtml: 'HTML',
     menuNewPdf: 'PDF',
     menuExportPdf: 'ส่งออกเป็น PDF…',
@@ -1897,7 +1939,8 @@ const tMain = createI18n({
     filterWord: 'เอกสาร Word',
     filterExcel: 'เวิร์กบุ๊ก Excel',
     filterPpt: 'งานนำเสนอ PowerPoint',
-    filterMarkdown: 'ไฟล์ข้อความ (Markdown, TXT, JSON)',
+    filterMarkdown: 'Markdown / JSON',
+    filterText: 'ไฟล์ข้อความ',
     filterHtml: 'เอกสาร HTML',
     filterPdf: 'เอกสาร PDF',
     errBadArgs: 'อาร์กิวเมนต์ไม่ถูกต้อง',
@@ -1997,10 +2040,12 @@ const tMain = createI18n({
     untitledDoc: 'Dokumen tanpa judul',
     untitledDeck: 'Presentasi tanpa judul',
     untitledMarkdown: 'Markdown tanpa judul',
+    untitledText: 'Teks tanpa judul',
     untitledHtml: 'HTML tanpa judul',
     untitledPdf: 'PDF tanpa judul',
     menuNewSlide: 'PPT',
     menuNewMarkdown: 'Markdown',
+    menuNewText: 'Teks',
     menuNewHtml: 'HTML',
     menuNewPdf: 'PDF',
     menuExportPdf: 'Ekspor sebagai PDF…',
@@ -2025,7 +2070,8 @@ const tMain = createI18n({
     filterWord: 'Dokumen Word',
     filterExcel: 'Buku Kerja Excel',
     filterPpt: 'Presentasi PowerPoint',
-    filterMarkdown: 'File teks (Markdown, TXT, JSON)',
+    filterMarkdown: 'Markdown / JSON',
+    filterText: 'File teks',
     filterHtml: 'Dokumen HTML',
     filterPdf: 'Dokumen PDF',
     errBadArgs: 'Argumen tidak valid',
@@ -2129,10 +2175,12 @@ const tMain = createI18n({
     untitledDoc: 'Документ без названия',
     untitledDeck: 'Презентация без названия',
     untitledMarkdown: 'Markdown без названия',
+    untitledText: 'Текст без названия',
     untitledHtml: 'HTML без названия',
     untitledPdf: 'PDF без названия',
     menuNewSlide: 'PPT',
     menuNewMarkdown: 'Markdown',
+    menuNewText: 'Текст',
     menuNewHtml: 'HTML',
     menuNewPdf: 'PDF',
     menuExportPdf: 'Экспортировать в PDF…',
@@ -2157,7 +2205,8 @@ const tMain = createI18n({
     filterWord: 'Документы Word',
     filterExcel: 'Книги Excel',
     filterPpt: 'Презентации PowerPoint',
-    filterMarkdown: 'Текстовые файлы (Markdown, TXT, JSON)',
+    filterMarkdown: 'Markdown / JSON',
+    filterText: 'Текстовые файлы',
     filterHtml: 'Документы HTML',
     filterPdf: 'Документы PDF',
     errBadArgs: 'Недопустимые аргументы',
@@ -2261,10 +2310,12 @@ const tMain = createI18n({
     untitledDoc: 'مستند بدون عنوان',
     untitledDeck: 'عرض تقديمي بدون عنوان',
     untitledMarkdown: 'Markdown بدون عنوان',
+    untitledText: 'نص بدون عنوان',
     untitledHtml: 'HTML بدون عنوان',
     untitledPdf: 'PDF بدون عنوان',
     menuNewSlide: 'PPT',
     menuNewMarkdown: 'Markdown',
+    menuNewText: 'نص',
     menuNewHtml: 'HTML',
     menuNewPdf: 'PDF',
     menuExportPdf: 'تصدير بتنسيق PDF…',
@@ -2289,7 +2340,8 @@ const tMain = createI18n({
     filterWord: 'مستندات Word',
     filterExcel: 'مصنفات Excel',
     filterPpt: 'عروض PowerPoint التقديمية',
-    filterMarkdown: 'ملفات نصية (Markdown, TXT, JSON)',
+    filterMarkdown: 'Markdown / JSON',
+    filterText: 'ملفات نصية',
     filterHtml: 'مستندات HTML',
     filterPdf: 'مستندات PDF',
     errBadArgs: 'وسيطات غير صالحة',
@@ -2389,10 +2441,12 @@ const tMain = createI18n({
     untitledDoc: 'Documento sem título',
     untitledDeck: 'Apresentação sem título',
     untitledMarkdown: 'Markdown sem título',
+    untitledText: 'Texto sem título',
     untitledHtml: 'HTML sem título',
     untitledPdf: 'PDF sem título',
     menuNewSlide: 'PPT',
     menuNewMarkdown: 'Markdown',
+    menuNewText: 'Texto',
     menuNewHtml: 'HTML',
     menuNewPdf: 'PDF',
     menuExportPdf: 'Exportar como PDF…',
@@ -2417,7 +2471,8 @@ const tMain = createI18n({
     filterWord: 'Documentos do Word',
     filterExcel: 'Pastas de trabalho do Excel',
     filterPpt: 'Apresentações do PowerPoint',
-    filterMarkdown: 'Arquivos de texto (Markdown, TXT, JSON)',
+    filterMarkdown: 'Markdown / JSON',
+    filterText: 'Arquivos de texto',
     filterHtml: 'Documentos HTML',
     filterPdf: 'Documentos PDF',
     errBadArgs: 'Argumentos inválidos',
@@ -2521,10 +2576,12 @@ const tMain = createI18n({
     untitledDoc: 'Documento senza titolo',
     untitledDeck: 'Presentazione senza titolo',
     untitledMarkdown: 'Markdown senza titolo',
+    untitledText: 'Testo senza titolo',
     untitledHtml: 'HTML senza titolo',
     untitledPdf: 'PDF senza titolo',
     menuNewSlide: 'PPT',
     menuNewMarkdown: 'Markdown',
+    menuNewText: 'Testo',
     menuNewHtml: 'HTML',
     menuNewPdf: 'PDF',
     menuExportPdf: 'Esporta come PDF…',
@@ -2549,7 +2606,8 @@ const tMain = createI18n({
     filterWord: 'Documenti Word',
     filterExcel: 'Cartelle di lavoro Excel',
     filterPpt: 'Presentazioni PowerPoint',
-    filterMarkdown: 'File di testo (Markdown, TXT, JSON)',
+    filterMarkdown: 'Markdown / JSON',
+    filterText: 'File di testo',
     filterHtml: 'Documenti HTML',
     filterPdf: 'Documenti PDF',
     errBadArgs: 'Argomenti non validi',
@@ -2653,10 +2711,12 @@ const tMain = createI18n({
     untitledDoc: 'Dokument bez tytułu',
     untitledDeck: 'Prezentacja bez tytułu',
     untitledMarkdown: 'Markdown bez tytułu',
+    untitledText: 'Tekst bez tytułu',
     untitledHtml: 'HTML bez tytułu',
     untitledPdf: 'PDF bez tytułu',
     menuNewSlide: 'PPT',
     menuNewMarkdown: 'Markdown',
+    menuNewText: 'Tekst',
     menuNewHtml: 'HTML',
     menuNewPdf: 'PDF',
     menuExportPdf: 'Eksportuj jako PDF…',
@@ -2681,7 +2741,8 @@ const tMain = createI18n({
     filterWord: 'Dokumenty programu Word',
     filterExcel: 'Skoroszyty programu Excel',
     filterPpt: 'Prezentacje programu PowerPoint',
-    filterMarkdown: 'Pliki tekstowe (Markdown, TXT, JSON)',
+    filterMarkdown: 'Markdown / JSON',
+    filterText: 'Pliki tekstowe',
     filterHtml: 'Dokumenty HTML',
     filterPdf: 'Dokumenty PDF',
     errBadArgs: 'Nieprawidłowe argumenty',
@@ -2785,10 +2846,12 @@ const tMain = createI18n({
     untitledDoc: 'Dokument bez názvu',
     untitledDeck: 'Prezentace bez názvu',
     untitledMarkdown: 'Markdown bez názvu',
+    untitledText: 'Text bez názvu',
     untitledHtml: 'HTML bez názvu',
     untitledPdf: 'PDF bez názvu',
     menuNewSlide: 'PPT',
     menuNewMarkdown: 'Markdown',
+    menuNewText: 'Text',
     menuNewHtml: 'HTML',
     menuNewPdf: 'PDF',
     menuExportPdf: 'Exportovat jako PDF…',
@@ -2813,7 +2876,8 @@ const tMain = createI18n({
     filterWord: 'Dokumenty Word',
     filterExcel: 'Sešity Excel',
     filterPpt: 'Prezentace PowerPoint',
-    filterMarkdown: 'Textové soubory (Markdown, TXT, JSON)',
+    filterMarkdown: 'Markdown / JSON',
+    filterText: 'Textové soubory',
     filterHtml: 'Dokumenty HTML',
     filterPdf: 'Dokumenty PDF',
     errBadArgs: 'Neplatné argumenty',
@@ -2915,10 +2979,12 @@ const tMain = createI18n({
     untitledDoc: 'Naamloos document',
     untitledDeck: 'Naamloze presentatie',
     untitledMarkdown: 'Naamloos Markdown',
+    untitledText: 'Naamloos tekst',
     untitledHtml: 'Naamloos HTML',
     untitledPdf: 'Naamloze PDF',
     menuNewSlide: 'PPT',
     menuNewMarkdown: 'Markdown',
+    menuNewText: 'Tekst',
     menuNewHtml: 'HTML',
     menuNewPdf: 'PDF',
     menuExportPdf: 'Exporteren als PDF…',
@@ -2943,7 +3009,8 @@ const tMain = createI18n({
     filterWord: 'Word-documenten',
     filterExcel: 'Excel-werkmappen',
     filterPpt: 'PowerPoint-presentaties',
-    filterMarkdown: 'Tekstbestanden (Markdown, TXT, JSON)',
+    filterMarkdown: 'Markdown / JSON',
+    filterText: 'Tekstbestanden',
     filterHtml: 'HTML-documenten',
     filterPdf: 'PDF-documenten',
     errBadArgs: 'Ongeldige argumenten',
@@ -3047,10 +3114,12 @@ const tMain = createI18n({
     untitledDoc: 'Dokumen tanpa tajuk',
     untitledDeck: 'Persembahan tanpa tajuk',
     untitledMarkdown: 'Markdown tanpa tajuk',
+    untitledText: 'Teks tanpa tajuk',
     untitledHtml: 'HTML tanpa tajuk',
     untitledPdf: 'PDF tanpa tajuk',
     menuNewSlide: 'PPT',
     menuNewMarkdown: 'Markdown',
+    menuNewText: 'Teks',
     menuNewHtml: 'HTML',
     menuNewPdf: 'PDF',
     menuExportPdf: 'Eksport sebagai PDF…',
@@ -3075,7 +3144,8 @@ const tMain = createI18n({
     filterWord: 'Dokumen Word',
     filterExcel: 'Buku Kerja Excel',
     filterPpt: 'Persembahan PowerPoint',
-    filterMarkdown: 'Fail teks (Markdown, TXT, JSON)',
+    filterMarkdown: 'Markdown / JSON',
+    filterText: 'Fail teks',
     filterHtml: 'Dokumen HTML',
     filterPdf: 'Dokumen PDF',
     errBadArgs: 'Argumen tidak sah',
@@ -3178,10 +3248,12 @@ const tMain = createI18n({
     untitledDoc: 'מסמך ללא שם',
     untitledDeck: 'מצגת ללא שם',
     untitledMarkdown: 'Markdown ללא שם',
+    untitledText: 'טקסט ללא שם',
     untitledHtml: 'HTML ללא שם',
     untitledPdf: 'PDF ללא שם',
     menuNewSlide: 'PPT',
     menuNewMarkdown: 'Markdown',
+    menuNewText: 'טקסט',
     menuNewHtml: 'HTML',
     menuNewPdf: 'PDF',
     menuExportPdf: 'ייצוא כ-PDF…',
@@ -3206,7 +3278,8 @@ const tMain = createI18n({
     filterWord: 'מסמכי Word',
     filterExcel: 'חוברות עבודה של Excel',
     filterPpt: 'מצגות PowerPoint',
-    filterMarkdown: 'קובצי טקסט (Markdown, TXT, JSON)',
+    filterMarkdown: 'Markdown / JSON',
+    filterText: 'קובצי טקסט',
     filterHtml: 'מסמכי HTML',
     filterPdf: 'מסמכי PDF',
     errBadArgs: 'ארגומנטים לא חוקיים',
@@ -3306,10 +3379,12 @@ const tMain = createI18n({
     untitledDoc: 'बिना शीर्षक दस्तावेज़',
     untitledDeck: 'बिना शीर्षक प्रस्तुति',
     untitledMarkdown: 'अनाम Markdown',
+    untitledText: 'अनाम पाठ',
     untitledHtml: 'अनाम HTML',
     untitledPdf: 'अनाम PDF',
     menuNewSlide: 'PPT',
     menuNewMarkdown: 'Markdown',
+    menuNewText: 'पाठ',
     menuNewHtml: 'HTML',
     menuNewPdf: 'PDF',
     menuExportPdf: 'PDF के रूप में निर्यात…',
@@ -3334,7 +3409,8 @@ const tMain = createI18n({
     filterWord: 'Word दस्तावेज़',
     filterExcel: 'Excel वर्कबुक',
     filterPpt: 'PowerPoint प्रस्तुतियाँ',
-    filterMarkdown: 'पाठ फ़ाइलें (Markdown, TXT, JSON)',
+    filterMarkdown: 'Markdown / JSON',
+    filterText: 'पाठ फ़ाइलें',
     filterHtml: 'HTML दस्तावेज़',
     filterPdf: 'PDF दस्तावेज़',
     errBadArgs: 'अमान्य आर्ग्युमेंट',
@@ -3438,10 +3514,12 @@ const tMain = createI18n({
     untitledDoc: '未命名文件',
     untitledDeck: '未命名簡報',
     untitledMarkdown: '未命名 Markdown',
+    untitledText: '未命名文字',
     untitledHtml: '未命名 HTML',
     untitledPdf: '未命名 PDF',
     menuNewSlide: 'PPT',
     menuNewMarkdown: 'Markdown',
+    menuNewText: '文字',
     menuNewHtml: 'HTML',
     menuNewPdf: 'PDF',
     menuExportPdf: '匯出為 PDF…',
@@ -3466,7 +3544,8 @@ const tMain = createI18n({
     filterWord: 'Word 文件',
     filterExcel: 'Excel 活頁簿',
     filterPpt: 'PowerPoint 簡報',
-    filterMarkdown: '文字檔 (Markdown, TXT, JSON)',
+    filterMarkdown: 'Markdown / JSON',
+    filterText: '文字檔',
     filterHtml: 'HTML 文件',
     filterPdf: 'PDF 文件',
     errBadArgs: '參數無效',
@@ -3660,7 +3739,8 @@ function afterFileMoved(oldPath: string, newPath: string): void {
     if (t.kind === 'slides') slidesFileRenamed(t.webContents, oldPath, newPath)
     else if (t.kind === 'docs') docsFileRenamed(t.webContents, oldPath, newPath)
     else if (t.kind === 'sheets') sheetsFileRenamed(t.webContents, oldPath, newPath)
-    else if (t.kind === 'markdown') markdownFileRenamed(t.webContents, oldPath, newPath)
+    else if (t.kind === 'markdown' || t.kind === 'text')
+      markdownFileRenamed(t.webContents, oldPath, newPath)
     else if (t.kind === 'pdf') pdfFileRenamed(t.webContents, oldPath, newPath)
   }
 }
@@ -3727,7 +3807,8 @@ const SEARCH_EXT_FAMILY: Record<string, readonly string[]> = {
   docx: ['docx', 'doc', 'dot', 'odt', 'ott', 'hwpx', 'hwp'],
   xlsx: ['xlsx', 'xlsm', 'xls', 'csv', 'tsv', 'ods', 'ots'],
   pptx: ['pptx', 'ppt', 'odp', 'otp'],
-  md: ['md', 'markdown', 'txt', 'json'],
+  md: ['md', 'markdown', 'json'],
+  txt: ['txt'],
 }
 
 /** one recursive watcher per tree root; follows the save-folder setting and the added folders */
@@ -3821,6 +3902,9 @@ function applyMenuFor(kind: TabKind): void {
       break
     case 'markdown':
       buildMarkdownMenu()
+      break
+    case 'text':
+      buildMarkdownMenu('text')
       break
     default:
       buildHomeMenu()
@@ -4090,7 +4174,9 @@ function createShellWindow(): void {
             ? tm('untitledDeck')
             : kind === 'markdown'
               ? tm('untitledMarkdown')
-              : tm('untitledSheet'),
+              : kind === 'text'
+                ? tm('untitledText')
+                : tm('untitledSheet'),
     // the tab strip is interface chrome, so its height follows the scale
     () => currentUiScale,
   )
@@ -4371,7 +4457,14 @@ function routeDocumentPath(filePath: string): boolean {
     else tabManager.openPdfTab(filePath)
     return true
   }
-  if (TEXT_RE.test(filePath)) {
+  if (PLAIN_TEXT_RE.test(filePath)) {
+    recordRecentFile(filePath)
+    const existing = tabManager.findTextTabByPath(filePath)
+    if (existing) tabManager.activateTab(existing)
+    else tabManager.openTextTab(filePath)
+    return true
+  }
+  if (MARKDOWN_RE.test(filePath)) {
     recordRecentFile(filePath)
     const existing = tabManager.findMarkdownTabByPath(filePath)
     if (existing) tabManager.activateTab(existing)
@@ -4469,6 +4562,14 @@ function newSlideTab(): void {
 function newMarkdownTab(): void {
   try {
     bindPendingDir('markdown', tabManager?.openMarkdownTab())
+  } catch (err) {
+    surfaceNewTabError(err)
+  }
+}
+
+function newTextTab(): void {
+  try {
+    bindPendingDir('text', tabManager?.openTextTab())
   } catch (err) {
     surfaceNewTabError(err)
   }
@@ -4628,7 +4729,8 @@ function registerHomeIpc(): void {
         },
         { name: tm('filterPpt'), extensions: ['pptx', 'ppt', 'odp', 'otp'] },
         { name: tm('filterPdf'), extensions: ['pdf'] },
-        { name: tm('filterMarkdown'), extensions: ['md', 'markdown', 'txt', 'json'] },
+        { name: tm('filterMarkdown'), extensions: ['md', 'markdown', 'json'] },
+        { name: tm('filterText'), extensions: ['txt'] },
       ],
       properties: ['openFile', 'multiSelections'],
     })
@@ -4653,6 +4755,11 @@ function registerHomeIpc(): void {
   ipcMain.handle(HOME_CHANNELS.newMarkdown, (_event, opts?: NewFileOpts) => {
     rememberPendingDir('markdown', opts)
     newMarkdownTab()
+  })
+
+  ipcMain.handle(HOME_CHANNELS.newText, (_event, opts?: NewFileOpts) => {
+    rememberPendingDir('text', opts)
+    newTextTab()
   })
 
   ipcMain.handle(HOME_CHANNELS.newPdf, (_event, opts?: NewFileOpts) => {
@@ -5103,6 +5210,7 @@ interface MenuIconSet {
   pptx: NativeImage
   pdf: NativeImage
   md: NativeImage
+  txt: NativeImage
   home: NativeImage
 }
 let menuIconCache: MenuIconSet | null = null
@@ -5113,6 +5221,7 @@ function menuIcons(): MenuIconSet {
     pptx: loadMenuIcon(menuPptxIcon1x, menuPptxIcon2x),
     pdf: loadMenuIcon(menuPdfIcon1x, menuPdfIcon2x),
     md: loadMenuIcon(menuMdIcon1x, menuMdIcon2x),
+    txt: loadMenuIcon(menuTxtIcon1x, menuTxtIcon2x),
     home: loadMenuIcon(menuHomeIcon1x, menuHomeIcon2x),
   }
   return menuIconCache
@@ -5244,6 +5353,10 @@ function pdfHostWindow(tab: { webContents: WebContents } | undefined): BrowserWi
 }
 function activeMarkdownTarget() {
   return activeEditorTarget('markdown', () => tabManager?.activeMarkdownTab())
+}
+
+function activeTextTarget() {
+  return activeEditorTarget('text', () => tabManager?.activeTextTab())
 }
 
 /** files of tabs that were closed, newest last, so "Reopen closed tab" can bring them back */
@@ -5431,6 +5544,11 @@ function registerTabsIpc(): void {
         click: () => newMarkdownTab(),
       },
       {
+        label: tm('menuNewText'),
+        icon: menuIcons().txt,
+        click: () => newTextTab(),
+      },
+      {
         label: tm('menuNewPdf'),
         icon: menuIcons().pdf,
         click: () => void newPdfTab(),
@@ -5484,6 +5602,7 @@ function buildHomeMenu(): void {
         },
         { label: tm('menuNewSlide'), click: () => newSlideTab() },
         { label: tm('menuNewMarkdown'), click: () => newMarkdownTab() },
+        { label: tm('menuNewText'), click: () => newTextTab() },
         { label: tm('menuNewPdf'), click: () => void newPdfTab() },
         { type: 'separator' },
         {
@@ -5607,7 +5726,9 @@ function buildPdfMenu(): void {
 
 // ---- markdown menu (markdown-main has no menu of its own; the shell owns markdown tabs) ----
 
-function buildMarkdownMenu(): void {
+function buildMarkdownMenu(mode: 'markdown' | 'text' = 'markdown'): void {
+  const text = mode === 'text'
+  const target = () => (text ? activeTextTarget() : activeMarkdownTarget())
   const labels = appMenuLabels(currentLang())
   // macOS only: the application menu is spelled out so it can carry a
   // Settings entry of our own (role:'appMenu' is a fixed template)
@@ -5636,7 +5757,7 @@ function buildMarkdownMenu(): void {
           label: tm('menuSave'),
           accelerator: 'CmdOrCtrl+S',
           click: () => {
-            const tab = activeMarkdownTarget()
+            const tab = target()
             if (tab) void requestMarkdownSave(tab.webContents, 'save')
           },
         },
@@ -5644,48 +5765,53 @@ function buildMarkdownMenu(): void {
           label: tm('menuSaveAs'),
           accelerator: 'CmdOrCtrl+Shift+S',
           click: () => {
-            const tab = activeMarkdownTarget()
+            const tab = target()
             if (tab) void requestMarkdownSave(tab.webContents, 'saveAs')
           },
         },
-        { type: 'separator' },
-        {
-          label: tm('menuExportDocx'),
-          click: () => {
-            const tab = activeMarkdownTarget()
-            if (tab) sendMarkdownExportRequest(tab.webContents, 'docx')
-          },
-        },
-        {
-          label: tm('menuExportPdf'),
-          click: () => {
-            const tab = activeMarkdownTarget()
-            if (tab) sendMarkdownExportRequest(tab.webContents, 'pdf')
-          },
-        },
-        {
-          label: tm('menuExportImages'),
-          click: () => {
-            const tab = activeMarkdownTarget()
-            if (tab) sendMarkdownExportRequest(tab.webContents, 'png')
-          },
-        },
-        {
-          label: tm('menuOpenInDocs'),
-          click: () => {
-            const tab = activeMarkdownTarget()
-            if (tab) sendMarkdownExportRequest(tab.webContents, 'docs')
-          },
-        },
-        { type: 'separator' },
-        {
-          label: tm('menuPrint'),
-          accelerator: 'CmdOrCtrl+P',
-          click: () => {
-            const tab = activeMarkdownTarget()
-            if (tab) sendMarkdownPrintRequest(tab.webContents)
-          },
-        },
+        // a plain-text tab has no Markdown document behind it: no exports, no print
+        ...(text
+          ? []
+          : ([
+              { type: 'separator' },
+              {
+                label: tm('menuExportDocx'),
+                click: () => {
+                  const tab = target()
+                  if (tab) sendMarkdownExportRequest(tab.webContents, 'docx')
+                },
+              },
+              {
+                label: tm('menuExportPdf'),
+                click: () => {
+                  const tab = target()
+                  if (tab) sendMarkdownExportRequest(tab.webContents, 'pdf')
+                },
+              },
+              {
+                label: tm('menuExportImages'),
+                click: () => {
+                  const tab = target()
+                  if (tab) sendMarkdownExportRequest(tab.webContents, 'png')
+                },
+              },
+              {
+                label: tm('menuOpenInDocs'),
+                click: () => {
+                  const tab = target()
+                  if (tab) sendMarkdownExportRequest(tab.webContents, 'docs')
+                },
+              },
+              { type: 'separator' },
+              {
+                label: tm('menuPrint'),
+                accelerator: 'CmdOrCtrl+P',
+                click: () => {
+                  const tab = target()
+                  if (tab) sendMarkdownPrintRequest(tab.webContents)
+                },
+              },
+            ] satisfies MenuItemConstructorOptions[])),
         { type: 'separator' },
         {
           label: tm('menuClose'),
@@ -6223,6 +6349,7 @@ function installDockMenu(): void {
       },
       { label: tm('menuNewSlide'), click: () => newSlideTab() },
       { label: tm('menuNewMarkdown'), click: () => newMarkdownTab() },
+      { label: tm('menuNewText'), click: () => newTextTab() },
       { label: tm('menuNewPdf'), click: () => void newPdfTab() },
     ]),
   )

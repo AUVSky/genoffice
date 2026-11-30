@@ -200,6 +200,12 @@ export interface SaveMarkdownRequest {
    * the reader still chooses the location.
    */
   defaultName?: string
+  /**
+   * Extension a never-saved document's default filename gets (no dot). The
+   * shell's plain-text tabs pass 'txt' so their first save offers .txt rather
+   * than the Markdown default; an already-open file keeps its own extension.
+   */
+  defaultExtension?: string
   /** write even though the file changed on disk since it was loaded or last saved */
   overwrite?: boolean
 }

@@ -120,13 +120,18 @@ function applyImageRewrites(
 /** Measure a document image via the DOM (the editor already displays it) */
 export { deriveAutoFileName } from './auto-file-name'
 
-export default function App() {
+export default function App({ forceText = false }: { forceText?: boolean }) {
   const { lang, t } = useI18n()
   const [status, setStatus] = useState<LoadStatus>('loading')
   const [filePath, setFilePath] = useState<string | null>(null)
   // a .txt/.json has no block document behind it: it is edited as source so
   // that saving cannot reinterpret it as markdown
-  const [textMode, setTextMode] = useState<TextMode>('markdown')
+  const [textMode, setTextMode] = useState<TextMode>(forceText ? 'plain' : 'markdown')
+  /** the shell's Text tab opens every file as plain text, whatever its name */
+  const modeForPath = useCallback(
+    (path: string): TextMode => (forceText ? 'plain' : textModeForPath(path)),
+    [forceText],
+  )
   const sourceRef = useRef<PlainTextEditorHandle | null>(null)
   const sourceTextRef = useRef('')
   const sourceFormatRef = useRef<SourceTextFormat>({ bom: false, eol: '\n', trailingNewline: true })
@@ -382,7 +387,7 @@ export default function App() {
       diskTextRef.current = raw
       overwriteRef.current = false
       setDiskNotice(null)
-      const mode = textModeForPath(path)
+      const mode = modeForPath(path)
       setTextMode(mode)
       if (sourceApplyTimerRef.current) clearTimeout(sourceApplyTimerRef.current)
       sourceApplyTimerRef.current = null
@@ -423,7 +428,7 @@ export default function App() {
       setFmText(inner)
       setFmOpen(inner !== '')
     },
-    [editor, roundTripEnabled],
+    [editor, roundTripEnabled, modeForPath],
   )
 
   useEffect(() => {
@@ -470,55 +475,60 @@ export default function App() {
    * holds it, with the file's own BOM and line endings restored — no markdown
    * serialization, no image extraction, no trailing-newline fixups.
    */
-  const doSaveSource = useCallback(async (mode: SaveMode): Promise<boolean> => {
-    if (statusRef.current !== 'ready' || savingRef.current) return false
-    if (diskNoticeRef.current && !overwriteRef.current) {
-      // the user has not chosen between the two versions yet; autosave must not pick for them
-      setDiskNotice('conflict')
-      return false
-    }
-    savingRef.current = true
-    setSaveState('saving')
-    const textAtSave = sourceTextRef.current
-    try {
-      const written = writeSourceText(textAtSave, sourceFormatRef.current)
-      const result = await window.markdownApi.save({
-        text: written,
-        imageSources: [],
-        mode,
-        overwrite: overwriteRef.current,
-      })
-      if (result.ok && 'path' in result) {
-        diskTextRef.current = written
-        overwriteRef.current = false
-        setDiskNotice(null)
-        // an edit that landed mid-write is still unsaved
-        const unchanged = sourceTextRef.current === textAtSave
-        setFilePath(result.path)
-        if (unchanged) {
-          dirtyRef.current = false
-          setDirty(false)
-          window.markdownApi.setDirty(false)
-          setSaveState('saved')
-        } else {
-          dirtyRef.current = true
-          setDirty(true)
-          window.markdownApi.setDirty(true)
-          setSaveState('idle')
-        }
-        return true
+  const doSaveSource = useCallback(
+    async (mode: SaveMode): Promise<boolean> => {
+      if (statusRef.current !== 'ready' || savingRef.current) return false
+      if (diskNoticeRef.current && !overwriteRef.current) {
+        // the user has not chosen between the two versions yet; autosave must not pick for them
+        setDiskNotice('conflict')
+        return false
       }
-      if (!result.ok && result.conflict) setDiskNotice('conflict')
-      setSaveState(result.ok ? 'idle' : 'failed')
-      return false
-    } catch (err) {
-      console.error('[markdown] save failed:', err)
-      setSaveState('failed')
-      return false
-    } finally {
-      savingRef.current = false
-    }
-  }, [])
+      savingRef.current = true
+      setSaveState('saving')
+      const textAtSave = sourceTextRef.current
+      try {
+        const written = writeSourceText(textAtSave, sourceFormatRef.current)
+        const result = await window.markdownApi.save({
+          text: written,
+          imageSources: [],
+          mode,
+          overwrite: overwriteRef.current,
+          // a plain-text tab's first save offers .txt, never the .md default
+          ...(forceText ? { defaultExtension: 'txt' } : {}),
+        })
+        if (result.ok && 'path' in result) {
+          diskTextRef.current = written
+          overwriteRef.current = false
+          setDiskNotice(null)
+          // an edit that landed mid-write is still unsaved
+          const unchanged = sourceTextRef.current === textAtSave
+          setFilePath(result.path)
+          if (unchanged) {
+            dirtyRef.current = false
+            setDirty(false)
+            window.markdownApi.setDirty(false)
+            setSaveState('saved')
+          } else {
+            dirtyRef.current = true
+            setDirty(true)
+            window.markdownApi.setDirty(true)
+            setSaveState('idle')
+          }
+          return true
+        }
+        if (!result.ok && result.conflict) setDiskNotice('conflict')
+        setSaveState(result.ok ? 'idle' : 'failed')
+        return false
+      } catch (err) {
+        console.error('[markdown] save failed:', err)
+        setSaveState('failed')
+        return false
+      } finally {
+        savingRef.current = false
+      }
+    },
+    [forceText],
+  )
 
   /** The exact text a save would write right now; null before the document is ready. */
   const currentFileText = useCallback((): string | null => {
@@ -731,13 +741,14 @@ export default function App() {
       const scrollTop = scrollRef.current?.scrollTop ?? 0
       // loadFromPath replaces the content; with the status parked the resulting update is not an edit
       statusRef.current = 'loading'
+      const mode = modeForPath(path)
       try {
         loadFromPath(path, raw)
-        if (isSourceMode(textModeForPath(path))) sourceRef.current?.setDoc(readSourceText(raw).text)
+        if (isSourceMode(mode)) sourceRef.current?.setDoc(readSourceText(raw).text)
       } finally {
         statusRef.current = 'ready'
       }
-      if (current && !isSourceMode(textModeForPath(path))) {
+      if (current && !isSourceMode(mode)) {
         current
           .chain()
           .setMeta('addToHistory', false)
@@ -753,7 +764,7 @@ export default function App() {
       window.markdownApi.setDirty(false)
       setSaveState('idle')
     },
-    [loadFromPath],
+    [loadFromPath, modeForPath],
   )
 
   const reloadNow = useCallback(async () => {
@@ -1195,35 +1206,37 @@ export default function App() {
 
   return (
     <div className="app">
-      <Ribbon
-        editor={editor}
-        disabled={status !== 'ready'}
-        dirty={dirty}
-        onSave={() => void doSave('save')}
-        onSaveAs={() => void doSave('saveAs')}
-        onFind={() => openFind(false)}
-        autoSave={autoSave}
-        onToggleAutoSave={setAutoSave}
-        imageEnabled={Boolean(filePath)}
-        mdTheme={mdTheme}
-        onMarkdownTheme={pickMarkdownTheme}
-        onInsertImage={insertImage}
-        frontmatterOpen={fmOpen}
-        onToggleFrontmatter={() => setFmOpen((v) => !v)}
-        sourceViewOpen={sourceViewOpen}
-        onToggleSource={toggleSource}
-        outlineOpen={outlineOpen}
-        onToggleOutline={() => setOutlineOpen((v) => !v)}
-        hasOutline={outlineItems.length > 0}
-        backlinksOpen={backlinksOpen}
-        tagsOpen={tagsOpen}
-        onToggleBacklinks={() => setBacklinksOpen((v) => !v)}
-        onToggleTags={() => setTagsOpen((v) => !v)}
-        onOpenGraph={() => setGraphOpen(true)}
-        onCopyBlockLink={() => editor?.commands.copyBlockLink()}
-        sourceMode={sourceMode}
-        sourceHistory={sourceMode ? sourceHistory : undefined}
-      />
+      {!forceText && (
+        <Ribbon
+          editor={editor}
+          disabled={status !== 'ready'}
+          dirty={dirty}
+          onSave={() => void doSave('save')}
+          onSaveAs={() => void doSave('saveAs')}
+          onFind={() => openFind(false)}
+          autoSave={autoSave}
+          onToggleAutoSave={setAutoSave}
+          imageEnabled={Boolean(filePath)}
+          mdTheme={mdTheme}
+          onMarkdownTheme={pickMarkdownTheme}
+          onInsertImage={insertImage}
+          frontmatterOpen={fmOpen}
+          onToggleFrontmatter={() => setFmOpen((v) => !v)}
+          sourceViewOpen={sourceViewOpen}
+          onToggleSource={toggleSource}
+          outlineOpen={outlineOpen}
+          onToggleOutline={() => setOutlineOpen((v) => !v)}
+          hasOutline={outlineItems.length > 0}
+          backlinksOpen={backlinksOpen}
+          tagsOpen={tagsOpen}
+          onToggleBacklinks={() => setBacklinksOpen((v) => !v)}
+          onToggleTags={() => setTagsOpen((v) => !v)}
+          onOpenGraph={() => setGraphOpen(true)}
+          onCopyBlockLink={() => editor?.commands.copyBlockLink()}
+          sourceMode={sourceMode}
+          sourceHistory={sourceMode ? sourceHistory : undefined}
+        />
+      )}
       {status === 'loading' && <div className="center-note">{t('loading')}</div>}
       <div className="app-main" style={status === 'ready' ? undefined : { display: 'none' }}>
         {outlineOpen && !sourceMode && (
@@ -1270,18 +1283,22 @@ export default function App() {
               EditorContent tears it down, so the canvas stays mounted and only
               hidden while SourcePane sits beside it. */}
           {sourceMode ? (
-            <div className="source-editor">
-              <PlainTextEditor
-                ref={sourceRef}
-                initialText={sourceTextRef.current}
-                mode={textMode === 'json' ? 'json' : 'plain'}
-                onChange={(text) => {
-                  sourceTextRef.current = text
-                  setSourceRev((n) => n + 1)
-                  markDirty()
-                }}
-              />
-            </div>
+            // a forced Text tab is in source mode from the first render; wait
+            // for the file load so PlainTextEditor mounts with its text, not ''
+            status === 'ready' ? (
+              <div className="source-editor">
+                <PlainTextEditor
+                  ref={sourceRef}
+                  initialText={sourceTextRef.current}
+                  mode={textMode === 'json' ? 'json' : 'plain'}
+                  onChange={(text) => {
+                    sourceTextRef.current = text
+                    setSourceRev((n) => n + 1)
+                    markDirty()
+                  }}
+                />
+              </div>
+            ) : null
           ) : (
             <>
               <div

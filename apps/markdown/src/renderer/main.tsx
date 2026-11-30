@@ -49,9 +49,11 @@ void (async () => {
   applyMarkdownTheme(mdTheme)
   window.markdownApi.onThemeChanged(applyTheme)
   window.markdownApi.onDocumentThemeChanged?.(applyDocumentTheme)
+  // the shell's Text tab loads this same renderer with ?mode=text
+  const forceText = new URLSearchParams(window.location.search).get('mode') === 'text'
   createRoot(document.getElementById('root')!).render(
     <LocaleProvider initial={lang}>
-      <App />
+      <App forceText={forceText} />
     </LocaleProvider>,
   )
 })()

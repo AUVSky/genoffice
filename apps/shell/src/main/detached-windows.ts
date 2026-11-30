@@ -254,6 +254,7 @@ async function detachedIsDirty(rec: DetachedRecord): Promise<boolean> {
     case 'pdf':
       return pdfIsDirty(wc.id)
     case 'markdown':
+    case 'text':
       return markdownIsDirty(wc.id)
     default:
       return false
@@ -276,6 +277,7 @@ async function confirmDetachedClose(rec: DetachedRecord): Promise<boolean> {
     case 'pdf':
       return requestPdfClose(wc, win)
     case 'markdown':
+    case 'text':
       return requestMarkdownClose(wc, win)
     default:
       return true

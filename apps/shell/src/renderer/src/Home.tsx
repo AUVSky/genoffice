@@ -159,6 +159,7 @@ const FILTERS: { key: string; label: StringKey }[] = [
   { key: 'pptx', label: 'filterSlides' },
   { key: 'pdf', label: 'filterPdf' },
   { key: 'md', label: 'filterMd' },
+  { key: 'txt', label: 'filterText' },
 ]
 
 /** sidebar filter keys that stand for a family of extensions (mirrors recent-files.ts) */
@@ -166,7 +167,8 @@ const FILTER_FAMILY: Record<string, readonly string[]> = {
   docx: ['docx', 'doc', 'dot', 'odt', 'ott', 'hwpx', 'hwp'],
   xlsx: ['xlsx', 'xlsm', 'xls', 'csv', 'tsv', 'ods', 'ots'],
   pptx: ['pptx', 'ppt', 'odp', 'otp'],
-  md: ['md', 'markdown', 'txt', 'json'],
+  md: ['md', 'markdown', 'json'],
+  txt: ['txt'],
 }
 
 function matchesFilter(entry: RecentEntry, filter: string): boolean {
@@ -1347,6 +1349,12 @@ export function Home() {
       title: t('newMarkdown'),
       sub: '.md',
       action: () => window.aiOffice.newMarkdown(newFileOpts),
+    },
+    {
+      ext: 'txt',
+      title: t('newText'),
+      sub: '.txt',
+      action: () => window.aiOffice.newText(newFileOpts),
     },
     {
       ext: 'pdf',

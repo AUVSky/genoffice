@@ -312,6 +312,7 @@ export class TabManager {
       case 'pdf':
         return pdfIsDirty(wc.id)
       case 'markdown':
+      case 'text':
         return markdownIsDirty(wc.id)
       case 'slides':
         return slidesIsDirty(wc.id)
@@ -459,7 +460,25 @@ export class TabManager {
       lastActiveAt: Date.now(),
       kind: 'markdown',
       view,
-      title: openPath ? basename(openPath) : this.untitled('markdown', 'AI Markdown'),
+      title: openPath ? basename(openPath) : this.untitled('markdown', 'Markdown'),
+      filePath: openPath,
+    })
+    this.activateTab(id)
+    return id
+  }
+
+  openTextTab(openPath?: string): string {
+    const view = createMarkdownView(openPath, { text: true })
+    const id = `t${this.nextId++}`
+    this.shellWindow.contentView.addChildView(view)
+    view.setVisible(false)
+    this.trackHtmlFullScreen(view)
+    this.tabs.push({
+      id,
+      lastActiveAt: Date.now(),
+      kind: 'text',
+      view,
+      title: openPath ? basename(openPath) : this.untitled('text', 'Text'),
       filePath: openPath,
     })
     this.activateTab(id)
@@ -600,10 +619,15 @@ export class TabManager {
       .map((t) => ({ id: t.id, webContents: t.view!.webContents }))
   }
 
-  /** markdown tabs whose renderer reports unsaved edits (shell-close guard) */
+  /** markdown/plain-text tabs whose renderer reports unsaved edits (shell-close guard) */
   dirtyMarkdownTabs(): Array<{ id: string; webContents: WebContents }> {
     return this.tabs
-      .filter((t) => t.kind === 'markdown' && t.view && markdownIsDirty(t.view.webContents.id))
+      .filter(
+        (t) =>
+          (t.kind === 'markdown' || t.kind === 'text') &&
+          t.view &&
+          markdownIsDirty(t.view.webContents.id),
+      )
       .map((t) => ({ id: t.id, webContents: t.view!.webContents }))
   }
 
@@ -650,7 +674,8 @@ export class TabManager {
         ? requestSheetsClose
         : tab.kind === 'pdf' && pdfIsDirty(tab.view.webContents.id)
           ? requestPdfClose
-          : tab.kind === 'markdown' && markdownIsDirty(tab.view.webContents.id)
+          : (tab.kind === 'markdown' || tab.kind === 'text') &&
+              markdownIsDirty(tab.view.webContents.id)
             ? requestMarkdownClose
             : tab.kind === 'slides' && slidesIsDirty(tab.view.webContents.id)
               ? requestSlidesClose
@@ -953,10 +978,22 @@ export class TabManager {
     return this.findTabOfKindByPath('markdown', path)
   }
 
+  findTextTabByPath(path?: string): string | undefined {
+    return this.findTabOfKindByPath('text', path)
+  }
+
   /** the active tab's markdown view, if the active tab is markdown (markdown menu target) */
   activeMarkdownTab(): { id: string; webContents: WebContents; filePath?: string } | undefined {
     const tab = this.tabs.find((t) => t.id === this.activeId)
     return tab?.kind === 'markdown' && tab.view
+      ? { id: tab.id, webContents: tab.view.webContents, filePath: tab.filePath }
+      : undefined
+  }
+
+  /** the active tab's plain-text view, if the active tab is a text tab */
+  activeTextTab(): { id: string; webContents: WebContents; filePath?: string } | undefined {
+    const tab = this.tabs.find((t) => t.id === this.activeId)
+    return tab?.kind === 'text' && tab.view
       ? { id: tab.id, webContents: tab.view.webContents, filePath: tab.filePath }
       : undefined
   }
@@ -987,6 +1024,8 @@ function createViewFor(kind: TabKind, filePath: string | undefined): WebContents
       return createPdfView(filePath)
     case 'markdown':
       return createMarkdownView(filePath)
+    case 'text':
+      return createMarkdownView(filePath, { text: true })
     default:
       return null
   }

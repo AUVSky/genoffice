@@ -696,11 +696,14 @@ async function resolveSaveTarget(
   e: Electron.IpcMainInvokeEvent,
   mode: SaveMode,
   defaultName?: string,
+  defaultExtension?: string,
 ): Promise<string | null | 'canceled'> {
   const current = savePathByWc.get(e.sender.id)
   if (mode === 'save' && current) return current
   const win =
     BrowserWindow.fromWebContents(e.sender) ?? BrowserWindow.getFocusedWindow() ?? undefined
+  // a plain-text tab must not silently save an untitled buffer as .md
+  const newExtension = defaultExtension ? `.${defaultExtension.replace(/[^a-z0-9]/gi, '')}` : '.md'
   // A document name derived from the document content prefills the dialog
   // rather than replacing it: the reader still chooses the location, and
   // cancelling still cancels. Without one, the dialog opens on the file's own
@@ -711,11 +714,11 @@ async function resolveSaveTarget(
       // rewrite an opened .markdown (or .txt) file as a different format
       join(
         current ? dirname(current) : configuredDefaultSaveDir(app),
-        `${proposed}${current ? extname(current) : '.md'}`,
+        `${proposed}${current ? extname(current) : newExtension}`,
       )
     : current
       ? join(dirname(current), basename(current))
-      : join(configuredDefaultSaveDir(app), `${tm('untitledFile')}.md`)
+      : join(configuredDefaultSaveDir(app), `${tm('untitledFile')}${newExtension}`)
   const picked = await showSaveDialogWithMemory(dialog, win, {
     title: tm('dlgSaveTitle'),
     defaultPath,
@@ -915,7 +918,12 @@ function registerMarkdownIpc(): void {
       try {
         const defaultName =
           typeof request.defaultName === 'string' ? request.defaultName : undefined
-        const target = await resolveSaveTarget(e, mode, defaultName)
+        const target = await resolveSaveTarget(
+          e,
+          mode,
+          defaultName,
+          typeof request.defaultExtension === 'string' ? request.defaultExtension : undefined,
+        )
         if (target === 'canceled') return done({ ok: true, canceled: true })
         if (!target) return done({ ok: false, error: 'markdown: no save target' })
         const currentPath = pathAtRequest
@@ -1339,7 +1347,15 @@ export async function exportMarkdownPdfHeadless(
   }
 }
 
-export function createMarkdownView(openPath?: string | null): WebContentsView {
+/**
+ * `text: true` opens the module as a plain-text surface: the renderer skips
+ * the Markdown ribbon and keeps every file in source mode, so a .txt cannot be
+ * reinterpreted as Markdown on load or save.
+ */
+export function createMarkdownView(
+  openPath?: string | null,
+  options?: { text?: boolean },
+): WebContentsView {
   registerMarkdownIpc()
   const view = new WebContentsView({
     webPreferences: {
@@ -1350,7 +1366,9 @@ export function createMarkdownView(openPath?: string | null): WebContentsView {
     },
   })
   grantAndTrack(view.webContents, openPath)
-  void view.webContents.loadURL(rendererUrl(runtime.rendererUrl, 'markdown'))
+  void view.webContents.loadURL(
+    rendererUrl(runtime.rendererUrl, 'markdown', options?.text ? { mode: 'text' } : undefined),
+  )
   return view
 }
 

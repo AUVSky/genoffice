@@ -3,6 +3,8 @@ import iconXlsx from './assets/file-xlsx.svg'
 import iconPptx from './assets/file-pptx.svg'
 import iconPdf from './assets/file-pdf.svg'
 import iconMd from './assets/file-md.svg'
+import iconTxt from './assets/file-txt.svg'
+import iconJson from './assets/file-json.svg'
 
 const FILE_ICONS: Record<string, string> = {
   docx: iconDocx,
@@ -20,6 +22,8 @@ const FILE_ICONS: Record<string, string> = {
   pdf: iconPdf,
   md: iconMd,
   markdown: iconMd,
+  txt: iconTxt,
+  json: iconJson,
 }
 
 export function FileBadge({ ext, size }: { ext: string; size: number }) {
