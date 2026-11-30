@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
-  DIAGRAM_EXPORT_RASTER_SCALE,
+  DIAGRAM_EXPORT_RASTER_LIMITS,
   DIAGRAM_MAX_CANVAS_DIM_PX,
   clampDiagramMaxWidth,
   computeDiagramRasterSize,
@@ -63,16 +63,27 @@ describe('diagram size caps', () => {
     expect(huge.widthPx).toBeLessThanOrEqual(620)
   })
 
-  it('standalone image exports use a higher raster scale', () => {
-    const exported = computeDiagramRasterSize(100, 80, 620, DIAGRAM_EXPORT_RASTER_SCALE)
-    expect(exported).toEqual({
+  it('standalone image exports can use a higher raster scale inside a larger budget', () => {
+    const standard = computeDiagramRasterSize(100, 80, 620, 8, DIAGRAM_EXPORT_RASTER_LIMITS)
+    expect(standard).toEqual({
       widthPx: 100,
       heightPx: 80,
-      canvasWidth: 600,
-      canvasHeight: 480,
+      canvasWidth: 800,
+      canvasHeight: 640,
     })
-    const capped = computeDiagramRasterSize(2000, 1000, 2048, 8)!
-    expect(Math.max(capped.canvasWidth, capped.canvasHeight)).toBe(DIAGRAM_MAX_CANVAS_DIM_PX)
+    const ultra = computeDiagramRasterSize(100, 80, 620, 16, DIAGRAM_EXPORT_RASTER_LIMITS)
+    expect(ultra).toEqual({
+      widthPx: 100,
+      heightPx: 80,
+      canvasWidth: 1600,
+      canvasHeight: 1280,
+    })
+    const capped = computeDiagramRasterSize(2000, 1000, 2048, 16, DIAGRAM_EXPORT_RASTER_LIMITS)!
+    expect(capped.canvasWidth).toBeLessThanOrEqual(DIAGRAM_EXPORT_RASTER_LIMITS.maxDim)
+    expect(capped.canvasHeight).toBeLessThanOrEqual(DIAGRAM_EXPORT_RASTER_LIMITS.maxDim)
+    expect(capped.canvasWidth * capped.canvasHeight).toBeLessThanOrEqual(
+      DIAGRAM_EXPORT_RASTER_LIMITS.maxPixels,
+    )
   })
 })
 

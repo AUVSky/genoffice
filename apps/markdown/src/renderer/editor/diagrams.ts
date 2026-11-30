@@ -25,12 +25,26 @@ const VIEWBOX_RE =
 export const DIAGRAM_FALLBACK_MAX_WIDTH_PX = 620
 /** Sane upper bound for the requested doc width so callers cannot blow up layout */
 export const DIAGRAM_MAX_WIDTH_PX = 2048
-/** Hard cap for a canvas dimension; larger rasters are scaled down proportionally */
+/** Hard cap for a canvas dimension in DOCX/PDF exports */
 export const DIAGRAM_MAX_CANVAS_DIM_PX = 4096
 /** HiDPI raster scale for diagram PNGs embedded in DOCX/PDF */
 export const DIAGRAM_RASTER_SCALE = 2
-/** Standalone exports are expected to survive zooming, so they get three times the doc raster */
-export const DIAGRAM_EXPORT_RASTER_SCALE = 6
+
+export interface DiagramRasterLimits {
+  maxDim: number
+  maxPixels: number
+}
+
+const DEFAULT_RASTER_LIMITS: DiagramRasterLimits = {
+  maxDim: DIAGRAM_MAX_CANVAS_DIM_PX,
+  maxPixels: Number.POSITIVE_INFINITY,
+}
+
+/** Standalone images may be larger, but stay inside a 16 MP / 8192 px budget. */
+export const DIAGRAM_EXPORT_RASTER_LIMITS: DiagramRasterLimits = {
+  maxDim: 8192,
+  maxPixels: 16_000_000,
+}
 
 /** Comma-tolerant viewBox parse; null when missing, malformed, or non-positive */
 export function parseSvgViewBox(svg: string): { width: number; height: number } | null {
@@ -61,14 +75,15 @@ export interface DiagramRasterSize {
 
 /**
  * Doc size plus backing canvas size for a viewBox; null for invalid input.
- * Canvas dimensions are capped at DIAGRAM_MAX_CANVAS_DIM_PX (scaled down
- * proportionally) so huge diagrams cannot allocate unbounded bitmaps.
+ * The canvas is scaled down proportionally to fit the caller's pixel budget, so
+ * huge diagrams cannot allocate unbounded bitmaps.
  */
 export function computeDiagramRasterSize(
   viewBoxWidth: number,
   viewBoxHeight: number,
   maxWidthPx: unknown,
   scale: number = DIAGRAM_RASTER_SCALE,
+  limits: DiagramRasterLimits = DEFAULT_RASTER_LIMITS,
 ): DiagramRasterSize | null {
   if (
     !Number.isFinite(viewBoxWidth) ||
@@ -82,14 +97,17 @@ export function computeDiagramRasterSize(
   const widthPx = Math.max(1, Math.min(Math.floor(viewBoxWidth), clampedMax))
   const heightPx = Math.max(1, Math.round((viewBoxHeight * widthPx) / viewBoxWidth))
   const rasterScale =
-    Number.isFinite(scale) && scale > 0 ? Math.min(scale, 8) : DIAGRAM_RASTER_SCALE
-  let canvasWidth = Math.floor(viewBoxWidth * rasterScale)
-  let canvasHeight = Math.floor(viewBoxHeight * rasterScale)
-  canvasWidth = Math.max(1, canvasWidth)
-  canvasHeight = Math.max(1, canvasHeight)
+    Number.isFinite(scale) && scale > 0 ? Math.min(scale, 16) : DIAGRAM_RASTER_SCALE
+  let canvasWidth = Math.max(1, Math.floor(viewBoxWidth * rasterScale))
+  let canvasHeight = Math.max(1, Math.floor(viewBoxHeight * rasterScale))
+  let factor = 1
   const peak = Math.max(canvasWidth, canvasHeight)
-  if (peak > DIAGRAM_MAX_CANVAS_DIM_PX) {
-    const factor = DIAGRAM_MAX_CANVAS_DIM_PX / peak
+  if (peak > limits.maxDim) factor = limits.maxDim / peak
+  const pixels = canvasWidth * factor * canvasHeight * factor
+  if (Number.isFinite(limits.maxPixels) && limits.maxPixels > 0 && pixels > limits.maxPixels) {
+    factor *= Math.sqrt(limits.maxPixels / pixels)
+  }
+  if (factor < 1) {
     canvasWidth = Math.max(1, Math.floor(canvasWidth * factor))
     canvasHeight = Math.max(1, Math.floor(canvasHeight * factor))
   }
@@ -114,10 +132,11 @@ export async function diagramSvgToPng(
   svg: string,
   maxWidthPx: number,
   scale: number = DIAGRAM_RASTER_SCALE,
+  limits: DiagramRasterLimits = DEFAULT_RASTER_LIMITS,
 ): Promise<NewImage | null> {
   const parsed = parseSvgViewBox(svg)
   if (!parsed) return null
-  const raster = computeDiagramRasterSize(parsed.width, parsed.height, maxWidthPx, scale)
+  const raster = computeDiagramRasterSize(parsed.width, parsed.height, maxWidthPx, scale, limits)
   if (!raster) return null
 
   // pin the intrinsic size (mermaid emits width="100%") so <img> decodes at the

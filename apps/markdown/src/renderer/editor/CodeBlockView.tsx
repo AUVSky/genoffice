@@ -2,10 +2,19 @@ import { useEffect, useRef, useState } from 'react'
 import { NodeViewContent, NodeViewWrapper } from '@tiptap/react'
 import type { NodeViewProps } from '@tiptap/react'
 import { Dropdown } from '@genoffice/ui'
-import { t } from '../i18n/locale'
+import { t, type StringKey } from '../i18n/locale'
 import { showToast } from '../components/toast-bus'
 import {
-  DIAGRAM_EXPORT_RASTER_SCALE,
+  DIAGRAM_EXPORT_QUALITIES,
+  diagramExportScale,
+  loadDiagramExportQuality,
+  normalizeDiagramExportQuality,
+  saveDiagramExportQuality,
+  subscribeDiagramExportQuality,
+  type DiagramExportQuality,
+} from '../../shared/diagram-export-quality'
+import {
+  DIAGRAM_EXPORT_RASTER_LIMITS,
   DIAGRAM_LANGUAGES,
   DIAGRAM_MAX_WIDTH_PX,
   diagramLanguage,
@@ -52,9 +61,16 @@ const LANGUAGES = [
 
 const RERENDER_DEBOUNCE_MS = 300
 
+const QUALITY_LABEL: Record<DiagramExportQuality, StringKey> = {
+  standard: 'diagramQualityStandard',
+  high: 'diagramQualityHigh',
+  ultra: 'diagramQualityUltra',
+}
+
 export function CodeBlockView({ node, updateAttributes, editor, getPos }: NodeViewProps) {
   const [copied, setCopied] = useState(false)
   const [exporting, setExporting] = useState(false)
+  const [quality, setQuality] = useState<DiagramExportQuality>(() => loadDiagramExportQuality())
   const copyTimerRef = useRef<number | null>(null)
   const mountedRef = useRef(true)
   const language = String(node.attrs.language ?? '') || 'plaintext'
@@ -78,6 +94,8 @@ export function CodeBlockView({ node, updateAttributes, editor, getPos }: NodeVi
       if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current)
     }
   }, [])
+
+  useEffect(() => subscribeDiagramExportQuality(setQuality), [])
 
   useEffect(() => {
     if (!diagramLang) return
@@ -141,6 +159,12 @@ export function CodeBlockView({ node, updateAttributes, editor, getPos }: NodeVi
       .run()
   }
 
+  const changeQuality = (next: string) => {
+    const normalized = normalizeDiagramExportQuality(next)
+    saveDiagramExportQuality(normalized)
+    setQuality(normalized)
+  }
+
   const exportDiagramImage = async () => {
     if (!diagram?.ok || exporting) return
     setExporting(true)
@@ -148,7 +172,8 @@ export function CodeBlockView({ node, updateAttributes, editor, getPos }: NodeVi
       const png = await diagramSvgToPng(
         diagram.svg,
         DIAGRAM_MAX_WIDTH_PX,
-        DIAGRAM_EXPORT_RASTER_SCALE,
+        diagramExportScale(quality),
+        DIAGRAM_EXPORT_RASTER_LIMITS,
       )
       if (!png) {
         showToast(t('diagramExportFailed'), 'error')
@@ -206,15 +231,31 @@ export function CodeBlockView({ node, updateAttributes, editor, getPos }: NodeVi
           {copied ? t('codeCopied') : t('codeCopy')}
         </button>
         {diagram?.ok && (
-          <button
-            type="button"
-            className="md-codeblock-copy md-codeblock-export"
-            disabled={exporting}
-            onClick={() => void exportDiagramImage()}
-            aria-label={t('diagramExport')}
-          >
-            {exporting ? t('diagramExporting') : t('diagramExport')}
-          </button>
+          <>
+            <label className="md-codeblock-quality" title={t('diagramQuality')}>
+              <span>PNG</span>
+              <select
+                value={quality}
+                aria-label={t('diagramQuality')}
+                onChange={(event) => changeQuality(event.target.value)}
+              >
+                {DIAGRAM_EXPORT_QUALITIES.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {t(QUALITY_LABEL[option.id])}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="button"
+              className="md-codeblock-copy md-codeblock-export"
+              disabled={exporting}
+              onClick={() => void exportDiagramImage()}
+              aria-label={t('diagramExport')}
+            >
+              {exporting ? t('diagramExporting') : t('diagramExport')}
+            </button>
+          </>
         )}
       </div>
       <pre>
