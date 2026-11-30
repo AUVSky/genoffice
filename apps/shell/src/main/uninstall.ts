@@ -15,8 +15,10 @@ import { macAppBundlePath } from './default-app'
  * User documents (Documents\Office) are never touched.
  *
  * macOS: there is no system uninstaller for a drag-installed .app, so a
- * detached /bin/sh script waits for this process to exit, removes Office.app,
- * and (when requested) the app's Application Support / caches / preferences.
+ * detached helper waits for this process to exit, removes Office.app, and
+ * (when requested) the app's Application Support / caches / preferences. When
+ * the bundle sits in an administrator-owned folder, the helper asks macOS for
+ * authorization with `osascript ... with administrator privileges`.
  * Documents/Office is kept.
  *
  * The confirmation dialog warns that the app closes immediately, so the user
@@ -35,7 +37,6 @@ interface UninstallCopy {
   winScript: string
   macNotInstalled: string
   macMove: string
-  macPermission: string
   macScript: string
   unsupported: string
 }
@@ -53,7 +54,6 @@ const ZH: UninstallCopy = {
   winScript: '无法准备卸载程序，请稍后重试。',
   macNotInstalled: '没有找到 Office.app，无法自动卸载。',
   macMove: '请先将 Office 拖到「应用程序」文件夹，再使用卸载功能。',
-  macPermission: '没有权限删除 Office.app。请在访达中将 Office 移到废纸篓。',
   macScript: '无法启动卸载脚本，请稍后重试。',
   unsupported: '自动卸载目前只支持 Windows 和 macOS。',
 }
@@ -71,7 +71,6 @@ const EN: UninstallCopy = {
   winScript: 'Could not prepare the uninstaller. Please try again.',
   macNotInstalled: 'Office.app could not be found, so it cannot be removed automatically.',
   macMove: 'Move Office to the Applications folder before using this uninstaller.',
-  macPermission: 'No permission to delete Office.app. Move it to the Trash in Finder.',
   macScript: 'Could not start the uninstall script. Please try again.',
   unsupported: 'Automatic uninstall is currently supported on Windows and macOS only.',
 }
@@ -100,11 +99,13 @@ function shQuote(value: string): string {
   return `'${value.replace(/'/g, `'\\''`)}'`
 }
 
+/** Quote one string as an AppleScript literal (backslash and double quote). */
+function appleScriptQuote(value: string): string {
+  return `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
+}
+
 /** Ask, then quit and run the platform uninstaller. */
-export async function requestUninstall(
-  parent: BrowserWindow | null,
-  lang: string,
-): Promise<void> {
+export async function requestUninstall(parent: BrowserWindow | null, lang: string): Promise<void> {
   const copy = copyFor(lang)
 
   if (!app.isPackaged) {
@@ -196,11 +197,14 @@ function startMacUninstall(removeData: boolean, copy: UninstallCopy): string | n
   if (appPath.startsWith('/Volumes/') || appPath.includes('/AppTranslocation/')) {
     return copy.macMove
   }
-  try {
-    accessSync(dirname(appPath), constants.W_OK)
-  } catch {
-    return copy.macPermission
-  }
+  const appDirWritable = (() => {
+    try {
+      accessSync(dirname(appPath), constants.W_OK)
+      return true
+    } catch {
+      return false
+    }
+  })()
 
   const dataPaths = new Set<string>()
   const add = (path: string) => {
@@ -222,14 +226,45 @@ function startMacUninstall(removeData: boolean, copy: UninstallCopy): string | n
   add(join(home, 'Library', 'WebKit', 'com.genoffice.app'))
   add(join(home, 'Library', 'Application Support', 'com.genoffice.app'))
 
+  const removeApp = `rm -rf ${shQuote(appPath)}`
+  const removeDataCommands = removeData
+    ? [...dataPaths].map((path) => `rm -rf ${shQuote(path)}`).join('; ')
+    : ''
+  // Never delete the profile if the app bundle itself could not be removed.
+  const removeCommand = [
+    `if ! ${removeApp}; then exit 0; fi`,
+    ...(removeDataCommands ? [removeDataCommands] : []),
+  ].join('; ')
+
+  if (!appDirWritable) {
+    // /Applications belongs to an administrator. Ask macOS for authorization
+    // through osascript; the prompt names Office, and the command waits for
+    // this process to exit before removing the bundle and optional profile.
+    const command = [
+      `i=0`,
+      `while kill -0 ${process.pid} 2>/dev/null && [ "$i" -lt 50 ]; do sleep 0.2; i=$((i+1)); done`,
+      'sleep 1',
+      removeCommand,
+    ].join('; ')
+    const script = `do shell script ${appleScriptQuote(command)} with administrator privileges with prompt ${appleScriptQuote(copy.title)}`
+    try {
+      const child = spawn('/usr/bin/osascript', ['-e', script], {
+        detached: true,
+        stdio: 'ignore',
+      })
+      child.unref()
+    } catch {
+      return copy.macScript
+    }
+    return null
+  }
+
   const script = [
     '#!/bin/sh',
     'i=0',
     `while kill -0 ${process.pid} 2>/dev/null && [ "$i" -lt 50 ]; do sleep 0.2; i=$((i+1)); done`,
     'sleep 1',
-    // Never delete the profile if the app bundle itself could not be removed.
-    `if ! rm -rf ${shQuote(appPath)}; then exit 0; fi`,
-    ...(removeData ? [...dataPaths].map((path) => `rm -rf ${shQuote(path)}`) : []),
+    removeCommand,
   ].join('\n')
 
   try {
