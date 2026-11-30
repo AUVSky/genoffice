@@ -5,6 +5,7 @@ import { Dropdown } from '@genoffice/ui'
 import { t } from '../i18n/locale'
 import { showToast } from '../components/toast-bus'
 import {
+  DIAGRAM_EXPORT_RASTER_SCALE,
   DIAGRAM_LANGUAGES,
   DIAGRAM_MAX_WIDTH_PX,
   diagramLanguage,
@@ -144,7 +145,11 @@ export function CodeBlockView({ node, updateAttributes, editor, getPos }: NodeVi
     if (!diagram?.ok || exporting) return
     setExporting(true)
     try {
-      const png = await diagramSvgToPng(diagram.svg, DIAGRAM_MAX_WIDTH_PX)
+      const png = await diagramSvgToPng(
+        diagram.svg,
+        DIAGRAM_MAX_WIDTH_PX,
+        DIAGRAM_EXPORT_RASTER_SCALE,
+      )
       if (!png) {
         showToast(t('diagramExportFailed'), 'error')
         return

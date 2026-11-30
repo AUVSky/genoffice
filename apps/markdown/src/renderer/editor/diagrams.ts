@@ -27,8 +27,10 @@ export const DIAGRAM_FALLBACK_MAX_WIDTH_PX = 620
 export const DIAGRAM_MAX_WIDTH_PX = 2048
 /** Hard cap for a canvas dimension; larger rasters are scaled down proportionally */
 export const DIAGRAM_MAX_CANVAS_DIM_PX = 4096
-/** HiDPI raster scale for diagram PNGs */
+/** HiDPI raster scale for diagram PNGs embedded in DOCX/PDF */
 export const DIAGRAM_RASTER_SCALE = 2
+/** Standalone exports are expected to survive zooming, so they get three times the doc raster */
+export const DIAGRAM_EXPORT_RASTER_SCALE = 6
 
 /** Comma-tolerant viewBox parse; null when missing, malformed, or non-positive */
 export function parseSvgViewBox(svg: string): { width: number; height: number } | null {
@@ -66,6 +68,7 @@ export function computeDiagramRasterSize(
   viewBoxWidth: number,
   viewBoxHeight: number,
   maxWidthPx: unknown,
+  scale: number = DIAGRAM_RASTER_SCALE,
 ): DiagramRasterSize | null {
   if (
     !Number.isFinite(viewBoxWidth) ||
@@ -78,8 +81,10 @@ export function computeDiagramRasterSize(
   const clampedMax = clampDiagramMaxWidth(maxWidthPx)
   const widthPx = Math.max(1, Math.min(Math.floor(viewBoxWidth), clampedMax))
   const heightPx = Math.max(1, Math.round((viewBoxHeight * widthPx) / viewBoxWidth))
-  let canvasWidth = Math.floor(viewBoxWidth * DIAGRAM_RASTER_SCALE)
-  let canvasHeight = Math.floor(viewBoxHeight * DIAGRAM_RASTER_SCALE)
+  const rasterScale =
+    Number.isFinite(scale) && scale > 0 ? Math.min(scale, 8) : DIAGRAM_RASTER_SCALE
+  let canvasWidth = Math.floor(viewBoxWidth * rasterScale)
+  let canvasHeight = Math.floor(viewBoxHeight * rasterScale)
   canvasWidth = Math.max(1, canvasWidth)
   canvasHeight = Math.max(1, canvasHeight)
   const peak = Math.max(canvasWidth, canvasHeight)
@@ -105,10 +110,14 @@ export function pinSvgIntrinsicSize(svg: string, width: number, height: number):
  * undecodable SVG, or no 2d context); callers fall back to the diagram source
  * as code in that case.
  */
-export async function diagramSvgToPng(svg: string, maxWidthPx: number): Promise<NewImage | null> {
+export async function diagramSvgToPng(
+  svg: string,
+  maxWidthPx: number,
+  scale: number = DIAGRAM_RASTER_SCALE,
+): Promise<NewImage | null> {
   const parsed = parseSvgViewBox(svg)
   if (!parsed) return null
-  const raster = computeDiagramRasterSize(parsed.width, parsed.height, maxWidthPx)
+  const raster = computeDiagramRasterSize(parsed.width, parsed.height, maxWidthPx, scale)
   if (!raster) return null
 
   // pin the intrinsic size (mermaid emits width="100%") so <img> decodes at the

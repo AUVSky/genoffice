@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
+  DIAGRAM_EXPORT_RASTER_SCALE,
   DIAGRAM_MAX_CANVAS_DIM_PX,
   clampDiagramMaxWidth,
   computeDiagramRasterSize,
@@ -60,6 +61,18 @@ describe('diagram size caps', () => {
     expect(huge.canvasHeight).toBeLessThanOrEqual(DIAGRAM_MAX_CANVAS_DIM_PX)
     // doc size still fits the clamped max width
     expect(huge.widthPx).toBeLessThanOrEqual(620)
+  })
+
+  it('standalone image exports use a higher raster scale', () => {
+    const exported = computeDiagramRasterSize(100, 80, 620, DIAGRAM_EXPORT_RASTER_SCALE)
+    expect(exported).toEqual({
+      widthPx: 100,
+      heightPx: 80,
+      canvasWidth: 600,
+      canvasHeight: 480,
+    })
+    const capped = computeDiagramRasterSize(2000, 1000, 2048, 8)!
+    expect(Math.max(capped.canvasWidth, capped.canvasHeight)).toBe(DIAGRAM_MAX_CANVAS_DIM_PX)
   })
 })
 
