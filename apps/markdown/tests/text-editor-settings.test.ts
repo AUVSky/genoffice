@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest'
+import {
+  DEFAULT_TEXT_EDITOR_SETTINGS,
+  TEXT_EDITOR_SETTINGS_KEY,
+  loadTextEditorSettings,
+  normalizeTextEditorSettings,
+  saveTextEditorSettings,
+} from '../src/shared/text-editor-settings'
+
+function memoryStorage(initial: Record<string, string> = {}) {
+  const values = new Map(Object.entries(initial))
+  return {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      values.set(key, value)
+    },
+    values,
+  }
+}
+
+describe('text editor settings', () => {
+  it('ships sensible defaults', () => {
+    expect(loadTextEditorSettings(memoryStorage())).toEqual(DEFAULT_TEXT_EDITOR_SETTINGS)
+    expect(DEFAULT_TEXT_EDITOR_SETTINGS).toMatchObject({
+      fontSize: 13,
+      tabSize: 4,
+      lineNumbers: true,
+      wordWrap: true,
+      showWhitespace: true,
+    })
+  })
+
+  it('clamps hand-edited or stale values back into the offered range', () => {
+    const settings = normalizeTextEditorSettings({
+      fontId: 'missing',
+      fontSize: 999,
+      lineHeight: 9,
+      tabSize: 3,
+      lineNumbers: 'yes',
+      wordWrap: false,
+    })
+    expect(settings.fontId).toBe(DEFAULT_TEXT_EDITOR_SETTINGS.fontId)
+    expect(settings.fontSize).toBe(24)
+    expect(settings.lineHeight).toBe(2)
+    expect(settings.tabSize).toBe(DEFAULT_TEXT_EDITOR_SETTINGS.tabSize)
+    expect(settings.lineNumbers).toBe(true)
+    expect(settings.wordWrap).toBe(false)
+  })
+
+  it('migrates the two old per-toggle keys when no settings object exists', () => {
+    const settings = loadTextEditorSettings(
+      memoryStorage({ 'mdapp.textWhitespace': '0', 'mdapp.textWordWrap': '0' }),
+    )
+    expect(settings.showWhitespace).toBe(false)
+    expect(settings.wordWrap).toBe(false)
+    expect(settings.fontSize).toBe(DEFAULT_TEXT_EDITOR_SETTINGS.fontSize)
+  })
+
+  it('round-trips through storage and ignores corrupt JSON', () => {
+    const storage = memoryStorage()
+    const custom = normalizeTextEditorSettings({
+      ...DEFAULT_TEXT_EDITOR_SETTINGS,
+      fontId: 'menlo',
+      fontSize: 18,
+      tabSize: 2,
+      indentWithTabs: true,
+    })
+    saveTextEditorSettings(custom, storage)
+    expect(loadTextEditorSettings(storage)).toEqual(custom)
+
+    storage.values.set(TEXT_EDITOR_SETTINGS_KEY, '{not json')
+    expect(loadTextEditorSettings(storage)).toEqual(DEFAULT_TEXT_EDITOR_SETTINGS)
+  })
+})

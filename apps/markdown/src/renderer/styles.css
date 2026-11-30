@@ -1858,6 +1858,128 @@ div.tiptap-mathematics-render {
   gap: 6px;
 }
 
+/* ---- Text editor settings ---- */
+.text-settings-backdrop {
+  --text-settings-dim: rgb(0 0 0 / 22%);
+  position: fixed;
+  inset: 0;
+  z-index: 96;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--text-settings-dim);
+}
+
+.text-settings-dialog {
+  box-sizing: border-box;
+  width: 480px;
+  max-width: calc(100vw - 48px);
+  max-height: calc(100vh - 64px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  box-shadow: 0 12px 40px var(--md-shadow-color);
+  outline: none;
+}
+
+.text-settings-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.text-settings-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.text-settings-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--text);
+}
+
+.text-settings-label {
+  flex: 0 0 150px;
+  color: var(--text-secondary);
+}
+
+.text-settings-row select {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.text-settings-row select:focus-visible {
+  outline: 2px solid var(--md-focus-ring-blue);
+  outline-offset: 0;
+}
+
+.text-settings-checks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 8px 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.text-settings-check {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.text-settings-check input {
+  accent-color: var(--accent);
+}
+
+.text-settings-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.text-settings-btn {
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.text-settings-btn:hover {
+  background: var(--hover);
+}
+
+.text-settings-primary {
+  color: var(--accent);
+  font-weight: 600;
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border-strong));
+}
+
 /* Image host configuration dialog (genoffice#388). Colors come from the shared
  * tokens (theming rules in CLAUDE.md); the two raw values live on
  * custom-property definitions, the only place raw colors are allowed. */

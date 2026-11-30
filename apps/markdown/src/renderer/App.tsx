@@ -37,6 +37,14 @@ import {
 } from '../shared/text-encoding'
 import type { TextCommand } from '../shared/text-command'
 import {
+  DEFAULT_TEXT_EDITOR_SETTINGS,
+  loadTextEditorSettings,
+  normalizeTextEditorSettings,
+  saveTextEditorSettings,
+  type TextEditorSettings,
+} from '../shared/text-editor-settings'
+import { TextEditorSettingsDialog } from './components/TextEditorSettingsDialog'
+import {
   PlainTextEditor,
   type PlainTextEditorHandle,
   type TextCursorPosition,
@@ -86,27 +94,6 @@ const EMPTY_ENVELOPE: DocEnvelope = {
   eol: '\n',
   trailingNewline: true,
   bom: false,
-}
-
-const TEXT_WHITESPACE_KEY = 'mdapp.textWhitespace'
-const TEXT_WRAP_KEY = 'mdapp.textWordWrap'
-
-/** Text-tab view preferences; storage is best-effort (disabled in some test hosts). */
-function readTextPref(key: string, fallback: boolean): boolean {
-  try {
-    const raw = localStorage.getItem(key)
-    return raw === null ? fallback : raw === '1'
-  } catch {
-    return fallback
-  }
-}
-
-function writeTextPref(key: string, value: boolean): void {
-  try {
-    localStorage.setItem(key, value ? '1' : '0')
-  } catch {
-    // the toggle still works for this session
-  }
 }
 
 function bytesToBase64(bytes: Uint8Array): string {
@@ -175,12 +162,29 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
   // bumped on every CodeMirror doc change so the ribbon's undo/redo state re-renders
   const [sourceRev, setSourceRev] = useState(0)
 
-  // Text tabs open with hidden characters visible, like Notepad++'s "Show Symbol";
-  // a Markdown tab's .json source view stays quiet until the reader asks for them.
-  const [showWhitespace, setShowWhitespace] = useState(() =>
-    readTextPref(TEXT_WHITESPACE_KEY, forceText),
+  // Text tabs open with hidden characters visible; a Markdown tab's .json source
+  // view stays quiet until the reader turns them on in the settings dialog.
+  const [editorSettings, setEditorSettings] = useState<TextEditorSettings>(() =>
+    loadTextEditorSettings(),
   )
-  const [wordWrap, setWordWrap] = useState(() => readTextPref(TEXT_WRAP_KEY, true))
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const updateEditorSettings = useCallback((patch: Partial<TextEditorSettings>) => {
+    setEditorSettings((previous) => {
+      const next = normalizeTextEditorSettings({ ...previous, ...patch })
+      saveTextEditorSettings(next)
+      return next
+    })
+  }, [])
+  const resetEditorSettings = useCallback(() => {
+    const next = { ...DEFAULT_TEXT_EDITOR_SETTINGS }
+    saveTextEditorSettings(next)
+    setEditorSettings(next)
+  }, [])
+  /** forced Text tabs honour the Show whitespace choice; other source views keep it off */
+  const plainTextSettings = useMemo(
+    () => (forceText ? editorSettings : { ...editorSettings, showWhitespace: false }),
+    [editorSettings, forceText],
+  )
   const [sourceFormat, setSourceFormat] = useState<SourceTextFormat>({
     bom: false,
     eol: '\n',
@@ -1086,18 +1090,12 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
   }, [])
 
   const toggleWhitespace = useCallback(() => {
-    setShowWhitespace((value) => {
-      writeTextPref(TEXT_WHITESPACE_KEY, !value)
-      return !value
-    })
-  }, [])
+    updateEditorSettings({ showWhitespace: !editorSettings.showWhitespace })
+  }, [editorSettings.showWhitespace, updateEditorSettings])
 
   const toggleWordWrap = useCallback(() => {
-    setWordWrap((value) => {
-      writeTextPref(TEXT_WRAP_KEY, !value)
-      return !value
-    })
-  }, [])
+    updateEditorSettings({ wordWrap: !editorSettings.wordWrap })
+  }, [editorSettings.wordWrap, updateEditorSettings])
 
   const openGoto = useCallback(() => {
     if (!sourceMode) return
@@ -1508,7 +1506,7 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
               <button
                 type="button"
                 className="text-tool-btn"
-                aria-pressed={wordWrap}
+                aria-pressed={editorSettings.wordWrap}
                 title={t('textWordWrap')}
                 onClick={toggleWordWrap}
               >
@@ -1517,11 +1515,19 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
               <button
                 type="button"
                 className="text-tool-btn"
-                aria-pressed={showWhitespace}
+                aria-pressed={editorSettings.showWhitespace}
                 title={t('textShowWhitespace')}
                 onClick={toggleWhitespace}
               >
                 {t('textShowWhitespace')}
+              </button>
+              <button
+                type="button"
+                className="text-tool-btn"
+                title={t('textSettings')}
+                onClick={() => setSettingsOpen(true)}
+              >
+                {t('textSettings')}
               </button>
             </div>
           )}
@@ -1559,8 +1565,7 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
                   ref={sourceRef}
                   initialText={sourceTextRef.current}
                   mode={textMode === 'json' ? 'json' : 'plain'}
-                  showWhitespace={forceText && showWhitespace}
-                  wordWrap={wordWrap}
+                  settings={plainTextSettings}
                   eol={sourceFormat.eol}
                   bom={sourceFormat.bom}
                   onCursor={setCursorPosition}
@@ -1668,6 +1673,14 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
           ref={wikiSuggestMenuRef}
           state={wikiSuggestState}
           onDismiss={() => setWikiSuggestState(null)}
+        />
+      )}
+      {settingsOpen && forceText && (
+        <TextEditorSettingsDialog
+          settings={editorSettings}
+          onChange={updateEditorSettings}
+          onReset={resetEditorSettings}
+          onClose={() => setSettingsOpen(false)}
         />
       )}
       {gotoOpen && (

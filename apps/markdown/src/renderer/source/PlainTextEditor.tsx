@@ -12,7 +12,9 @@ import {
   crosshairCursor,
   highlightSpecialChars,
   highlightActiveLineGutter,
+  highlightTrailingWhitespace,
   highlightWhitespace,
+  scrollPastEnd,
   ViewPlugin,
   WidgetType,
   type DecorationSet,
@@ -32,6 +34,7 @@ import {
   HighlightStyle,
   bracketMatching,
   indentOnInput,
+  indentUnit,
   syntaxHighlighting,
 } from '@codemirror/language'
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete'
@@ -40,6 +43,7 @@ import { tags } from '@lezer/highlight'
 import type { FindTarget } from '@genoffice/ui'
 import type { TextMode } from '../../shared/text-mode'
 import type { TextTransformAction } from '../../shared/text-command'
+import { fontStack, type TextEditorSettings } from '../../shared/text-editor-settings'
 import { buildFindTarget, findHighlight } from './plain-find'
 import { transformBlock } from './text-transforms'
 
@@ -166,10 +170,8 @@ interface Props {
   initialText: string
   mode: Extract<TextMode, 'plain' | 'json'>
   onChange: (text: string) => void
-  /** draw spaces, tabs, line endings and a BOM (the Text tab's default) */
-  showWhitespace: boolean
-  /** soft-wrap long lines; off scrolls horizontally like Notepad++ */
-  wordWrap: boolean
+  /** persisted Text-tab view settings (font, gutters, tabs, wrapping, hidden characters) */
+  settings: TextEditorSettings
   /** the file's line endings, shown at every line end while whitespace is on */
   eol: '\n' | '\r\n' | '\r'
   /** the file has a UTF-8 BOM; shown at the start while whitespace is on */
@@ -192,11 +194,6 @@ const highlight = HighlightStyle.define([
 
 const theme = EditorView.theme({
   '&': { height: '100%', backgroundColor: 'var(--surface)', color: 'var(--text)' },
-  '.cm-scroller': {
-    fontFamily: "'SF Mono', Menlo, Consolas, monospace",
-    fontSize: '13px',
-    lineHeight: '1.6',
-  },
   '.cm-content': { caretColor: 'var(--text)' },
   '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--text)' },
   '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground':
@@ -210,10 +207,38 @@ const theme = EditorView.theme({
   '.cm-activeLineGutter': { backgroundColor: 'var(--hover)' },
 })
 
+/** Font/size/spacing live in their own theme so changing them reconfigures in place. */
+function settingsTheme(settings: TextEditorSettings): Extension {
+  return EditorView.theme({
+    '.cm-scroller': {
+      fontFamily: fontStack(settings.fontId),
+      fontSize: `${settings.fontSize}px`,
+      lineHeight: String(settings.lineHeight),
+    },
+  })
+}
+
+function viewSettingsExtensions(
+  settings: TextEditorSettings,
+  eol: '\n' | '\r\n' | '\r',
+  bom: boolean,
+): Extension {
+  return [
+    ...(settings.lineNumbers ? [lineNumbers(), highlightActiveLineGutter()] : []),
+    ...(settings.highlightActiveLine ? [highlightActiveLine()] : []),
+    ...(settings.autoCloseBrackets ? [closeBrackets()] : []),
+    EditorState.tabSize.of(settings.tabSize),
+    indentUnit.of(settings.indentWithTabs ? '\t' : ' '.repeat(settings.tabSize)),
+    ...(settings.wordWrap ? [EditorView.lineWrapping] : []),
+    invisibleCharacterExtensions(settings.showWhitespace, eol, bom),
+    ...(settings.highlightTrailingWhitespace ? [highlightTrailingWhitespace()] : []),
+    ...(settings.scrollPastEnd ? [scrollPastEnd()] : []),
+    settingsTheme(settings),
+  ]
+}
+
 function extensionsFor(mode: Props['mode']) {
   return [
-    lineNumbers(),
-    highlightActiveLineGutter(),
     highlightSpecialChars(),
     history(),
     drawSelection(),
@@ -221,10 +246,8 @@ function extensionsFor(mode: Props['mode']) {
     indentOnInput(),
     syntaxHighlighting(highlight),
     bracketMatching(),
-    closeBrackets(),
     rectangularSelection(),
     crosshairCursor(),
-    highlightActiveLine(),
     keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
     // JSON gets its own grammar; plain text gets none, so there is nothing to
     // mistake ordinary prose for code
@@ -235,7 +258,7 @@ function extensionsFor(mode: Props['mode']) {
 }
 
 export const PlainTextEditor = forwardRef<PlainTextEditorHandle, Props>(function PlainTextEditor(
-  { initialText, mode, onChange, showWhitespace, wordWrap, eol, bom, onCursor, className },
+  { initialText, mode, onChange, settings, eol, bom, onCursor, className },
   ref,
 ) {
   const hostRef = useRef<HTMLDivElement>(null)
@@ -245,9 +268,8 @@ export const PlainTextEditor = forwardRef<PlainTextEditorHandle, Props>(function
   onChangeRef.current = onChange
   const onCursorRef = useRef(onCursor)
   onCursorRef.current = onCursor
-  // reconfigured in place so toggling these never throws the undo history away
-  const whitespaceCompartment = useRef(new Compartment()).current
-  const wrapCompartment = useRef(new Compartment()).current
+  // reconfigured in place so changing a setting never throws the undo history away
+  const viewSettingsCompartment = useRef(new Compartment()).current
 
   useEffect(() => {
     const host = hostRef.current
@@ -266,8 +288,7 @@ export const PlainTextEditor = forwardRef<PlainTextEditorHandle, Props>(function
         doc: initialText,
         extensions: [
           ...extensionsFor(mode),
-          whitespaceCompartment.of(invisibleCharacterExtensions(showWhitespace, eol, bom)),
-          wrapCompartment.of(wordWrap ? EditorView.lineWrapping : []),
+          viewSettingsCompartment.of(viewSettingsExtensions(settings, eol, bom)),
           EditorView.contentAttributes.of({ spellcheck: 'false' }),
           EditorView.updateListener.of((update) => {
             if (update.selectionSet || update.docChanged) reportCursor()
@@ -299,19 +320,9 @@ export const PlainTextEditor = forwardRef<PlainTextEditorHandle, Props>(function
     const view = viewRef.current
     if (!view) return
     view.dispatch({
-      effects: whitespaceCompartment.reconfigure(
-        invisibleCharacterExtensions(showWhitespace, eol, bom),
-      ),
+      effects: viewSettingsCompartment.reconfigure(viewSettingsExtensions(settings, eol, bom)),
     })
-  }, [showWhitespace, eol, bom, whitespaceCompartment])
-
-  useEffect(() => {
-    const view = viewRef.current
-    if (!view) return
-    view.dispatch({
-      effects: wrapCompartment.reconfigure(wordWrap ? EditorView.lineWrapping : []),
-    })
-  }, [wordWrap, wrapCompartment])
+  }, [settings, eol, bom, viewSettingsCompartment])
 
   useImperativeHandle(ref, () => ({
     setDoc(text) {

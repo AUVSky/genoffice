@@ -9,6 +9,7 @@ The Markdown editor opens .md / .markdown and .json, straight into source view, 
 - **Find & replace**: ctrl+F searches the source; Replace All writes back.
 - **.txt Text tab**: spaces, tabs, LF/CRLF line endings and a BOM are visible; the toolbar carries Find, Go to Line, Word Wrap and Show Whitespace, and the status bar reports Ln/Col, line endings and encoding.
 - **Text menu**: convert between UTF-8 / UTF-8 BOM / UTF-16 LE / UTF-16 BE / GB18030 / Big5 / Shift-JIS / Windows-1252 / ISO-8859-1, or reopen the file with another encoding; switch line endings between LF / CRLF / CR; Convert holds indentation, case, trailing whitespace, sorting and de-duplication, and Lines holds duplicate, delete and move up/down.
+- **Editor settings**: Settings on the right of the toolbar controls font, size, line height, tab width, indentation, line numbers, active-line highlight, bracket auto-close, word wrap, whitespace, trailing-whitespace highlight and scroll range; changes apply immediately and are remembered.
 
 ## The toolbar
 

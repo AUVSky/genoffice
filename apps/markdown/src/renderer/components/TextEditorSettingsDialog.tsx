@@ -1,0 +1,166 @@
+import { useEffect, useRef } from 'react'
+import { useI18n } from '../i18n/locale'
+import {
+  TEXT_FONT_OPTIONS,
+  TEXT_FONT_SIZES,
+  TEXT_LINE_HEIGHTS,
+  TEXT_TAB_SIZES,
+  type TextEditorSettings,
+} from '../../shared/text-editor-settings'
+
+type BooleanSetting =
+  | 'lineNumbers'
+  | 'highlightActiveLine'
+  | 'autoCloseBrackets'
+  | 'scrollPastEnd'
+  | 'highlightTrailingWhitespace'
+  | 'wordWrap'
+  | 'showWhitespace'
+
+interface Props {
+  settings: TextEditorSettings
+  onChange: (patch: Partial<TextEditorSettings>) => void
+  onReset: () => void
+  onClose: () => void
+}
+
+/** Text-tab view settings. Every control writes through immediately; Done only closes. */
+export function TextEditorSettingsDialog({ settings, onChange, onReset, onClose }: Props) {
+  const { t } = useI18n()
+  const dialogRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      onClose()
+    }
+    window.addEventListener('keydown', onKey, true)
+    dialogRef.current?.focus()
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [onClose])
+
+  const checkbox = (key: BooleanSetting, label: string) => (
+    <label className="text-settings-check">
+      <input
+        type="checkbox"
+        checked={settings[key]}
+        onChange={(event) =>
+          onChange({ [key]: event.target.checked } as Partial<TextEditorSettings>)
+        }
+      />
+      <span>{label}</span>
+    </label>
+  )
+
+  return (
+    <div className="text-settings-backdrop" role="presentation" onMouseDown={onClose}>
+      <div
+        className="text-settings-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="text-settings-title"
+        tabIndex={-1}
+        ref={dialogRef}
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <h3 className="text-settings-title" id="text-settings-title">
+          {t('textSettingsTitle')}
+        </h3>
+
+        <div className="text-settings-grid">
+          <label className="text-settings-row">
+            <span className="text-settings-label">{t('textSettingsFont')}</span>
+            <select
+              value={settings.fontId}
+              onChange={(event) => onChange({ fontId: event.target.value })}
+            >
+              {TEXT_FONT_OPTIONS.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="text-settings-row">
+            <span className="text-settings-label">{t('textSettingsFontSize')}</span>
+            <select
+              value={settings.fontSize}
+              onChange={(event) => onChange({ fontSize: Number(event.target.value) })}
+            >
+              {TEXT_FONT_SIZES.map((size) => (
+                <option key={size} value={size}>
+                  {size} px
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="text-settings-row">
+            <span className="text-settings-label">{t('textSettingsLineHeight')}</span>
+            <select
+              value={settings.lineHeight}
+              onChange={(event) => onChange({ lineHeight: Number(event.target.value) })}
+            >
+              {TEXT_LINE_HEIGHTS.map((height) => (
+                <option key={height} value={height}>
+                  {height.toFixed(1)}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="text-settings-row">
+            <span className="text-settings-label">{t('textSettingsTabSize')}</span>
+            <select
+              value={settings.tabSize}
+              onChange={(event) => onChange({ tabSize: Number(event.target.value) })}
+            >
+              {TEXT_TAB_SIZES.map((size) => (
+                <option key={size} value={size}>
+                  {size}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="text-settings-row">
+            <span className="text-settings-label">{t('textSettingsIndent')}</span>
+            <select
+              value={settings.indentWithTabs ? 'tabs' : 'spaces'}
+              onChange={(event) => onChange({ indentWithTabs: event.target.value === 'tabs' })}
+            >
+              <option value="spaces">{t('textSettingsSpaces')}</option>
+              <option value="tabs">{t('textSettingsTabs')}</option>
+            </select>
+          </label>
+        </div>
+
+        <div className="text-settings-checks">
+          {checkbox('lineNumbers', t('textSettingsLineNumbers'))}
+          {checkbox('highlightActiveLine', t('textSettingsActiveLine'))}
+          {checkbox('autoCloseBrackets', t('textSettingsAutoClose'))}
+          {checkbox('wordWrap', t('textWordWrap'))}
+          {checkbox('showWhitespace', t('textShowWhitespace'))}
+          {checkbox('highlightTrailingWhitespace', t('textSettingsTrailing'))}
+          {checkbox('scrollPastEnd', t('textSettingsScrollPastEnd'))}
+        </div>
+
+        <div className="text-settings-actions">
+          <button type="button" className="text-settings-btn" onClick={onReset}>
+            {t('textSettingsReset')}
+          </button>
+          <button
+            type="button"
+            className="text-settings-btn text-settings-primary"
+            onClick={onClose}
+          >
+            {t('textSettingsDone')}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}

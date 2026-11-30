@@ -10,6 +10,10 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { describe, expect, it } from 'vitest'
 import { PlainTextEditor } from '../src/renderer/source/PlainTextEditor'
+import {
+  DEFAULT_TEXT_EDITOR_SETTINGS,
+  type TextEditorSettings,
+} from '../src/shared/text-editor-settings'
 
 const styles = readFileSync(join(__dirname, '../src/renderer/styles.css'), 'utf8')
 
@@ -34,8 +38,7 @@ function render(): { host: HTMLElement; unmount: () => void } {
           initialText: '{"key": "value"}',
           mode: 'json',
           onChange: () => {},
-          showWhitespace: false,
-          wordWrap: true,
+          settings: { ...DEFAULT_TEXT_EDITOR_SETTINGS, showWhitespace: false },
           eol: '\n',
           bom: false,
         }),
@@ -51,13 +54,9 @@ function render(): { host: HTMLElement; unmount: () => void } {
 
 function renderText(
   initialText: string,
-  props: Partial<{
-    showWhitespace: boolean
-    wordWrap: boolean
-    eol: '\n' | '\r\n'
-    bom: boolean
-  }>,
+  props: Partial<TextEditorSettings> & { eol?: '\n' | '\r\n'; bom?: boolean },
 ): { container: HTMLElement; unmount: () => void } {
+  const { eol = '\n', bom = false, ...overrides } = props
   const container = document.createElement('div')
   document.body.appendChild(container)
   const root = createRoot(container)
@@ -67,11 +66,9 @@ function renderText(
         initialText,
         mode: 'plain',
         onChange: () => {},
-        showWhitespace: true,
-        wordWrap: true,
-        eol: '\n',
-        bom: false,
-        ...props,
+        settings: { ...DEFAULT_TEXT_EDITOR_SETTINGS, ...overrides },
+        eol,
+        bom,
       }),
     ),
   )
