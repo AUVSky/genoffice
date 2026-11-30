@@ -9,6 +9,8 @@ import {
   DIAGRAM_MAX_WIDTH_PX,
   diagramLanguage,
   diagramSvgToPng,
+  parseSvgViewBox,
+  pinSvgIntrinsicSize,
   renderDiagram,
 } from './diagrams'
 import type { DiagramLanguage, DiagramResult } from './diagrams'
@@ -147,8 +149,14 @@ export function CodeBlockView({ node, updateAttributes, editor, getPos }: NodeVi
         showToast(t('diagramExportFailed'), 'error')
         return
       }
+      // Mermaid emits width="100%": give the saved SVG an intrinsic size so
+      // viewers and office apps open it at the diagram's own proportions.
+      const viewBox = parseSvgViewBox(diagram.svg)
+      const svg = viewBox
+        ? pinSvgIntrinsicSize(diagram.svg, viewBox.width, viewBox.height)
+        : diagram.svg
       const result = await window.markdownApi.exportDiagram({
-        svg: diagram.svg,
+        svg,
         pngBase64: png.base64,
         suggestedName: `${diagramLang}-diagram`,
       })
