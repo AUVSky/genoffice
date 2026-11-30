@@ -81,6 +81,7 @@ import { rememberWikiFragment, takeWikiFragment } from './wiki-fragment'
 import { EXPORT_IMAGE_EXTS, EXPORT_IMAGE_MIME_BY_EXT } from '../shared/export-image-mime'
 import type {
   ExportDocxRequest,
+  ExportDiagramRequest,
   ExportFormat,
   ExportPdfRequest,
   ImageExportPreparation,
@@ -1234,6 +1235,56 @@ function registerMarkdownIpc(): void {
         await writeFile(picked.filePath, pdf)
         openExportedPdf(picked.filePath)
         return { ok: true, path: picked.filePath }
+      } catch (err) {
+        return { ok: false, error: err instanceof Error ? err.message : String(err) }
+      }
+    },
+  )
+
+  ipcMain.handle(
+    MARKDOWN_CHANNELS.exportDiagram,
+    async (e, request: ExportDiagramRequest): Promise<ExportResult> => {
+      if (
+        typeof request?.svg !== 'string' ||
+        !request.svg ||
+        typeof request.pngBase64 !== 'string' ||
+        !request.pngBase64
+      ) {
+        return { ok: false, error: 'markdown: bad diagram export request' }
+      }
+      const safeName = fileNameStem(request.suggestedName) || tm('untitledFile')
+      const win =
+        BrowserWindow.fromWebContents(e.sender) ?? BrowserWindow.getFocusedWindow() ?? undefined
+      const picked = await showSaveDialogWithMemory(
+        dialog,
+        win,
+        {
+          defaultPath: `${safeName}.png`,
+          filters: [
+            { name: 'PNG', extensions: ['png'] },
+            { name: 'SVG', extensions: ['svg'] },
+          ],
+        },
+        configuredDefaultSaveDir(app),
+      )
+      if (picked.canceled || !picked.filePath) return { ok: true, canceled: true }
+      let target = picked.filePath
+      let extension = extname(target).toLowerCase()
+      if (!extension) {
+        target = `${target}.png`
+        extension = '.png'
+      }
+      try {
+        if (extension === '.svg') {
+          await writeFile(target, request.svg, 'utf8')
+        } else if (extension === '.png') {
+          const bytes = Buffer.from(request.pngBase64, 'base64')
+          if (bytes.length === 0) return { ok: false, error: 'markdown: empty diagram raster' }
+          await writeFile(target, bytes)
+        } else {
+          return { ok: false, error: 'markdown: diagram must be .png or .svg' }
+        }
+        return { ok: true, path: target }
       } catch (err) {
         return { ok: false, error: err instanceof Error ? err.message : String(err) }
       }

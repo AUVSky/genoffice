@@ -3,7 +3,14 @@ import { NodeViewContent, NodeViewWrapper } from '@tiptap/react'
 import type { NodeViewProps } from '@tiptap/react'
 import { Dropdown } from '@genoffice/ui'
 import { t } from '../i18n/locale'
-import { DIAGRAM_LANGUAGES, diagramLanguage, renderDiagram } from './diagrams'
+import { showToast } from '../components/toast-bus'
+import {
+  DIAGRAM_LANGUAGES,
+  DIAGRAM_MAX_WIDTH_PX,
+  diagramLanguage,
+  diagramSvgToPng,
+  renderDiagram,
+} from './diagrams'
 import type { DiagramLanguage, DiagramResult } from './diagrams'
 
 const LANGUAGES = [
@@ -44,6 +51,7 @@ const RERENDER_DEBOUNCE_MS = 300
 
 export function CodeBlockView({ node, updateAttributes, editor, getPos }: NodeViewProps) {
   const [copied, setCopied] = useState(false)
+  const [exporting, setExporting] = useState(false)
   const copyTimerRef = useRef<number | null>(null)
   const mountedRef = useRef(true)
   const language = String(node.attrs.language ?? '') || 'plaintext'
@@ -130,6 +138,29 @@ export function CodeBlockView({ node, updateAttributes, editor, getPos }: NodeVi
       .run()
   }
 
+  const exportDiagramImage = async () => {
+    if (!diagram?.ok || exporting) return
+    setExporting(true)
+    try {
+      const png = await diagramSvgToPng(diagram.svg, DIAGRAM_MAX_WIDTH_PX)
+      if (!png) {
+        showToast(t('diagramExportFailed'), 'error')
+        return
+      }
+      const result = await window.markdownApi.exportDiagram({
+        svg: diagram.svg,
+        pngBase64: png.base64,
+        suggestedName: `${diagramLang}-diagram`,
+      })
+      if (!result.ok) showToast(t('diagramExportFailed'), 'error')
+    } catch (err) {
+      console.error('[markdown] diagram export failed:', err)
+      showToast(t('diagramExportFailed'), 'error')
+    } finally {
+      setExporting(false)
+    }
+  }
+
   const hasPicture = diagram?.ok === true
   const showSource = !hasPicture || caretInside
   const error = diagram && !diagram.ok && source.trim() ? diagram.error : null
@@ -161,6 +192,17 @@ export function CodeBlockView({ node, updateAttributes, editor, getPos }: NodeVi
         >
           {copied ? t('codeCopied') : t('codeCopy')}
         </button>
+        {diagram?.ok && (
+          <button
+            type="button"
+            className="md-codeblock-copy md-codeblock-export"
+            disabled={exporting}
+            onClick={() => void exportDiagramImage()}
+            aria-label={t('diagramExport')}
+          >
+            {exporting ? t('diagramExporting') : t('diagramExport')}
+          </button>
+        )}
       </div>
       <pre>
         <NodeViewContent<'code'> as="code" />

@@ -30,6 +30,10 @@ Three quick examples:
 - **Table**: click **Insert table** ▸ drag the row/column count ▸ type into the cells; the preview renders it immediately.
 - **Task list**: select a few lines ▸ click **Task list** ▸ each line becomes `- [ ]`, rendered as checkboxes in the preview.
 
+## Diagram blocks
+
+mermaid and wavedrom fences render as diagrams. Hover the block and use **Export image** in its bar to save the current diagram as PNG or SVG.
+
 ## Exporting
 
 File menu, all local and all asking where to put the result:

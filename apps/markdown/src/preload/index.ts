@@ -97,6 +97,7 @@ const api: MarkdownApi = {
   },
   exportDocx: (request) => ipcRenderer.invoke(MARKDOWN_CHANNELS.exportDocx, request),
   exportPdf: (request) => ipcRenderer.invoke(MARKDOWN_CHANNELS.exportPdf, request),
+  exportDiagram: (request) => ipcRenderer.invoke(MARKDOWN_CHANNELS.exportDiagram, request),
   prepareImageExport: (request) =>
     ipcRenderer.invoke(MARKDOWN_CHANNELS.prepareImageExport, request),
   writeExportImage: (id, page, base64) =>

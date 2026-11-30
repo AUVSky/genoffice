@@ -49,6 +49,8 @@ export const MARKDOWN_CHANNELS = {
   exportRequest: 'markdown:export-request',
   exportDocx: 'markdown:export-docx',
   exportPdf: 'markdown:export-pdf',
+  /** a rendered Mermaid/WaveDrom block: write its SVG or a PNG raster */
+  exportDiagram: 'markdown:export-diagram',
   prepareImageExport: 'markdown:prepare-image-export',
   writeExportImage: 'markdown:write-export-image',
   finishImageExport: 'markdown:finish-image-export',
@@ -263,6 +265,15 @@ export interface ExportPdfRequest {
   outPath?: string
 }
 
+export interface ExportDiagramRequest {
+  /** the rendered diagram's SVG, written as-is when the picked path ends in .svg */
+  svg: string
+  /** PNG raster of the same SVG, written when the picked path ends in .png */
+  pngBase64: string
+  /** file name stem (no extension) suggested in the save dialog */
+  suggestedName: string
+}
+
 export type ImageExportPreparation =
   | { ok: true; id: string; pdfBase64: string }
   | { ok: true; canceled: true }
@@ -394,6 +405,8 @@ export interface MarkdownApi {
   onTextCommand(handler: (command: TextCommand) => void): () => void
   exportDocx(request: ExportDocxRequest): Promise<ExportResult>
   exportPdf(request: ExportPdfRequest): Promise<ExportResult>
+  /** save one rendered diagram as PNG or SVG */
+  exportDiagram(request: ExportDiagramRequest): Promise<ExportResult>
   prepareImageExport(request: Omit<ExportPdfRequest, 'outPath'>): Promise<ImageExportPreparation>
   writeExportImage(
     id: string,

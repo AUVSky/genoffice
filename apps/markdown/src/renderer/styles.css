@@ -1362,6 +1362,17 @@ html.markdown-graph-open .ribbon-tabs {
   background: var(--hover);
 }
 
+.md-codeblock-copy:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* the diagram bar's export action reads as an accent action next to Copy */
+.md-codeblock-export {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border-strong));
+}
+
 /* ---- diagrams (```mermaid / ```wavedrom code blocks) ---- */
 
 /* the source stays in the DOM (ProseMirror needs its contentDOM) but is
