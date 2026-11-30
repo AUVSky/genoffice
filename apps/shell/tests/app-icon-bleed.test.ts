@@ -43,9 +43,20 @@ describe('the app icon fills its canvas', () => {
     ]
     for (const [x, y, colour] of samples) {
       const i = (y * png.width + x) * 4
-      expect([png.data[i], png.data[i + 1], png.data[i + 2]], `${x},${y}`).toEqual(
-        colour,
-      )
+      expect([png.data[i], png.data[i + 1], png.data[i + 2]], `${x},${y}`).toEqual(colour)
+    }
+  })
+
+  it('leaves the old envelope fold positions as colour, not white lines', () => {
+    const png = readPng('icon.png')
+    for (const [x, y] of [
+      [100, 220],
+      [900, 220],
+      [512, 750],
+    ]) {
+      const i = (y * png.width + x) * 4
+      const [r, g, b] = [png.data[i], png.data[i + 1], png.data[i + 2]]
+      expect(Math.min(r, g, b) > 230 && Math.max(r, g, b) - Math.min(r, g, b) < 20).toBe(false)
     }
   })
 })
