@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
-import { Annotation, EditorState } from '@codemirror/state'
+import { Annotation, Compartment, EditorState, type Extension, type Range } from '@codemirror/state'
 import {
+  Decoration,
   EditorView,
   keymap,
   lineNumbers,
@@ -11,6 +12,11 @@ import {
   crosshairCursor,
   highlightSpecialChars,
   highlightActiveLineGutter,
+  highlightWhitespace,
+  ViewPlugin,
+  WidgetType,
+  type DecorationSet,
+  type ViewUpdate,
 } from '@codemirror/view'
 import {
   defaultKeymap,
@@ -38,6 +44,97 @@ import { buildFindTarget, findHighlight } from './plain-find'
 /** Marks the load dispatch so replacing the buffer is not read back as a user edit */
 const Loaded = Annotation.define<boolean>()
 
+/** Notepad++-style line-ending label drawn at the end of every line that has a break. */
+class EolMarkWidget extends WidgetType {
+  constructor(readonly label: string) {
+    super()
+  }
+
+  eq(other: EolMarkWidget): boolean {
+    return other.label === this.label
+  }
+
+  toDOM(): HTMLElement {
+    const span = document.createElement('span')
+    span.className = 'cm-eol-mark'
+    span.textContent = this.label
+    span.setAttribute('aria-hidden', 'true')
+    return span
+  }
+
+  ignoreEvent(): boolean {
+    return true
+  }
+}
+
+class BomMarkWidget extends WidgetType {
+  toDOM(): HTMLElement {
+    const span = document.createElement('span')
+    span.className = 'cm-bom-mark'
+    span.textContent = 'BOM'
+    span.setAttribute('aria-hidden', 'true')
+    return span
+  }
+
+  ignoreEvent(): boolean {
+    return true
+  }
+}
+
+/** only the visible lines are decorated, so a large log is not walked on every scroll */
+function buildEolMarks(view: EditorView, label: string): DecorationSet {
+  const marks: Range<Decoration>[] = []
+  const doc = view.state.doc
+  for (const visible of view.visibleRanges) {
+    let line = doc.lineAt(visible.from)
+    for (;;) {
+      if (line.to < doc.length) {
+        marks.push(Decoration.widget({ widget: new EolMarkWidget(label), side: 1 }).range(line.to))
+      }
+      if (line.to >= visible.to || line.number >= doc.lines) break
+      line = doc.line(line.number + 1)
+    }
+  }
+  return Decoration.set(marks, true)
+}
+
+const eolMarkExtension = (label: string) =>
+  ViewPlugin.fromClass(
+    class {
+      decorations: DecorationSet
+
+      constructor(view: EditorView) {
+        this.decorations = buildEolMarks(view, label)
+      }
+
+      update(update: ViewUpdate): void {
+        if (update.docChanged || update.viewportChanged) {
+          this.decorations = buildEolMarks(update.view, label)
+        }
+      }
+    },
+    { decorations: (value) => value.decorations },
+  )
+
+/** the characters CodeMirror's own highlightSpecialChars does not cover */
+function invisibleCharacterExtensions(show: boolean, eol: '\n' | '\r\n', bom: boolean): Extension {
+  if (!show) return []
+  return [
+    highlightWhitespace(),
+    eolMarkExtension(eol === '\r\n' ? 'CRLF' : 'LF'),
+    ...(bom
+      ? [
+          EditorView.decorations.of(
+            Decoration.set(
+              [Decoration.widget({ widget: new BomMarkWidget(), side: -1 }).range(0)],
+              true,
+            ),
+          ),
+        ]
+      : []),
+  ]
+}
+
 export interface PlainTextEditorHandle {
   /** replace the buffer without marking the document dirty (the initial file load) */
   setDoc(text: string): void
@@ -47,12 +144,29 @@ export interface PlainTextEditorHandle {
   canUndo(): boolean
   canRedo(): boolean
   findTarget(): FindTarget | null
+  /** put the caret at the start of a 1-based line and reveal it */
+  goToLine(line: number): boolean
+}
+
+export interface TextCursorPosition {
+  line: number
+  /** 1-based column in UTF-16 code units, like CodeMirror's own head offset */
+  column: number
 }
 
 interface Props {
   initialText: string
   mode: Extract<TextMode, 'plain' | 'json'>
   onChange: (text: string) => void
+  /** draw spaces, tabs, line endings and a BOM (the Text tab's default) */
+  showWhitespace: boolean
+  /** soft-wrap long lines; off scrolls horizontally like Notepad++ */
+  wordWrap: boolean
+  /** the file's line endings, shown at every line end while whitespace is on */
+  eol: '\n' | '\r\n'
+  /** the file has a UTF-8 BOM; shown at the start while whitespace is on */
+  bom: boolean
+  onCursor?: (position: TextCursorPosition) => void
   className?: string
 }
 
@@ -109,12 +223,11 @@ function extensionsFor(mode: Props['mode']) {
     ...(mode === 'json' ? [json()] : []),
     findHighlight,
     theme,
-    EditorView.lineWrapping,
   ]
 }
 
 export const PlainTextEditor = forwardRef<PlainTextEditorHandle, Props>(function PlainTextEditor(
-  { initialText, mode, onChange, className },
+  { initialText, mode, onChange, showWhitespace, wordWrap, eol, bom, onCursor, className },
   ref,
 ) {
   const hostRef = useRef<HTMLDivElement>(null)
@@ -122,19 +235,34 @@ export const PlainTextEditor = forwardRef<PlainTextEditorHandle, Props>(function
   const findTargetRef = useRef<FindTarget | null>(null)
   const onChangeRef = useRef(onChange)
   onChangeRef.current = onChange
+  const onCursorRef = useRef(onCursor)
+  onCursorRef.current = onCursor
+  // reconfigured in place so toggling these never throws the undo history away
+  const whitespaceCompartment = useRef(new Compartment()).current
+  const wrapCompartment = useRef(new Compartment()).current
 
   useEffect(() => {
     const host = hostRef.current
     if (!host) return
     const listeners = new Set<() => void>()
+    const reportCursor = () => {
+      const view = viewRef.current
+      if (!view) return
+      const head = view.state.selection.main.head
+      const line = view.state.doc.lineAt(head)
+      onCursorRef.current?.({ line: line.number, column: head - line.from + 1 })
+    }
     const view = new EditorView({
       parent: host,
       state: EditorState.create({
         doc: initialText,
         extensions: [
           ...extensionsFor(mode),
+          whitespaceCompartment.of(invisibleCharacterExtensions(showWhitespace, eol, bom)),
+          wrapCompartment.of(wordWrap ? EditorView.lineWrapping : []),
           EditorView.contentAttributes.of({ spellcheck: 'false' }),
           EditorView.updateListener.of((update) => {
+            if (update.selectionSet || update.docChanged) reportCursor()
             // the load dispatch must not read back as a user edit
             if (update.transactions.some((tr) => tr.annotation(Loaded))) return
             if (!update.docChanged) return
@@ -145,6 +273,7 @@ export const PlainTextEditor = forwardRef<PlainTextEditorHandle, Props>(function
       }),
     })
     viewRef.current = view
+    reportCursor()
     findTargetRef.current = buildFindTarget(view, (listener) => {
       listeners.add(listener)
       return () => listeners.delete(listener)
@@ -157,6 +286,24 @@ export const PlainTextEditor = forwardRef<PlainTextEditorHandle, Props>(function
     // the buffer is seeded once; later external replacements go through setDoc
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode])
+
+  useEffect(() => {
+    const view = viewRef.current
+    if (!view) return
+    view.dispatch({
+      effects: whitespaceCompartment.reconfigure(
+        invisibleCharacterExtensions(showWhitespace, eol, bom),
+      ),
+    })
+  }, [showWhitespace, eol, bom, whitespaceCompartment])
+
+  useEffect(() => {
+    const view = viewRef.current
+    if (!view) return
+    view.dispatch({
+      effects: wrapCompartment.reconfigure(wordWrap ? EditorView.lineWrapping : []),
+    })
+  }, [wordWrap, wrapCompartment])
 
   useImperativeHandle(ref, () => ({
     setDoc(text) {
@@ -173,6 +320,18 @@ export const PlainTextEditor = forwardRef<PlainTextEditorHandle, Props>(function
     canUndo: () => (viewRef.current ? undoDepth(viewRef.current.state) > 0 : false),
     canRedo: () => (viewRef.current ? redoDepth(viewRef.current.state) > 0 : false),
     findTarget: () => findTargetRef.current,
+    goToLine(line) {
+      const view = viewRef.current
+      if (!view) return false
+      const target = Math.min(Math.max(1, Math.trunc(line) || 1), view.state.doc.lines)
+      const location = view.state.doc.line(target)
+      view.dispatch({
+        selection: { anchor: location.from },
+        effects: EditorView.scrollIntoView(location.from, { y: 'center' }),
+      })
+      view.focus()
+      return true
+    },
   }))
 
   return <div ref={hostRef} className={className} />

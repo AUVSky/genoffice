@@ -30,7 +30,11 @@ import { applySourceText } from './markdown/sourceView'
 import { isSourceMode, textModeForPath, type TextMode } from '../shared/text-mode'
 import { renameAction } from '../shared/rename-mode'
 import { readSourceText, writeSourceText, type SourceTextFormat } from '../shared/source-text'
-import { PlainTextEditor, type PlainTextEditorHandle } from './source/PlainTextEditor'
+import {
+  PlainTextEditor,
+  type PlainTextEditorHandle,
+  type TextCursorPosition,
+} from './source/PlainTextEditor'
 import { buildExtensions } from './editor/extensions'
 import { tiptapFindTarget } from './editor/findTarget'
 import { collectOutline, type OutlineItem } from './editor/outline'
@@ -76,6 +80,27 @@ const EMPTY_ENVELOPE: DocEnvelope = {
   eol: '\n',
   trailingNewline: true,
   bom: false,
+}
+
+const TEXT_WHITESPACE_KEY = 'mdapp.textWhitespace'
+const TEXT_WRAP_KEY = 'mdapp.textWordWrap'
+
+/** Text-tab view preferences; storage is best-effort (disabled in some test hosts). */
+function readTextPref(key: string, fallback: boolean): boolean {
+  try {
+    const raw = localStorage.getItem(key)
+    return raw === null ? fallback : raw === '1'
+  } catch {
+    return fallback
+  }
+}
+
+function writeTextPref(key: string, value: boolean): void {
+  try {
+    localStorage.setItem(key, value ? '1' : '0')
+  } catch {
+    // the toggle still works for this session
+  }
 }
 
 function bytesToBase64(bytes: Uint8Array): string {
@@ -138,6 +163,21 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
   const sourceMode = isSourceMode(textMode)
   // bumped on every CodeMirror doc change so the ribbon's undo/redo state re-renders
   const [sourceRev, setSourceRev] = useState(0)
+
+  // Text tabs open with hidden characters visible, like Notepad++'s "Show Symbol";
+  // a Markdown tab's .json source view stays quiet until the reader asks for them.
+  const [showWhitespace, setShowWhitespace] = useState(() =>
+    readTextPref(TEXT_WHITESPACE_KEY, forceText),
+  )
+  const [wordWrap, setWordWrap] = useState(() => readTextPref(TEXT_WRAP_KEY, true))
+  const [sourceFormat, setSourceFormat] = useState<SourceTextFormat>({
+    bom: false,
+    eol: '\n',
+    trailingNewline: true,
+  })
+  const [cursorPosition, setCursorPosition] = useState<TextCursorPosition>({ line: 1, column: 1 })
+  const [gotoOpen, setGotoOpen] = useState(false)
+  const [gotoValue, setGotoValue] = useState('1')
 
   const [dirty, setDirty] = useState(false)
   const [saveState, setSaveState] = useState<SaveState>('idle')
@@ -398,6 +438,7 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
         const { text, format } = readSourceText(raw)
         sourceTextRef.current = text
         sourceFormatRef.current = format
+        setSourceFormat(format)
         setDocStats(statsOf(text))
         setFilePath(path)
         setFmText('')
@@ -988,6 +1029,32 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
     setFindFocus((f) => ({ field: replace ? 'replace' : 'find', nonce: f.nonce + 1 }))
   }, [])
 
+  const toggleWhitespace = useCallback(() => {
+    setShowWhitespace((value) => {
+      writeTextPref(TEXT_WHITESPACE_KEY, !value)
+      return !value
+    })
+  }, [])
+
+  const toggleWordWrap = useCallback(() => {
+    setWordWrap((value) => {
+      writeTextPref(TEXT_WRAP_KEY, !value)
+      return !value
+    })
+  }, [])
+
+  const openGoto = useCallback(() => {
+    if (!sourceMode) return
+    setGotoValue(String(cursorPosition.line))
+    setGotoOpen(true)
+  }, [sourceMode, cursorPosition.line])
+
+  const applyGoto = useCallback(() => {
+    const line = Number.parseInt(gotoValue, 10)
+    if (!Number.isFinite(line)) return
+    if (sourceRef.current?.goToLine(line)) setGotoOpen(false)
+  }, [gotoValue])
+
   useEffect(() => {
     const offSave = window.markdownApi.onSaveRequest((mode) => {
       void (async () => {
@@ -1100,6 +1167,10 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
       } else if (key === 'f' && !event.shiftKey) {
         event.preventDefault()
         openFind(false)
+      } else if (key === 'g' && !event.shiftKey && sourceMode) {
+        // Notepad++/Sublime's Go to Line; only a source surface has line numbers
+        event.preventDefault()
+        openGoto()
       } else if (key === 'h' && !event.shiftKey) {
         // Word's replace shortcut: Ctrl+H on Windows/Linux, Control+H on macOS —
         // its ⌘H belongs to the system Hide role, so the menu keeps that key
@@ -1129,7 +1200,19 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
       offRenamed()
       window.removeEventListener('keydown', onKeyDown, true)
     }
-  }, [doSave, printDoc, zoomIn, zoomOut, openFind, toggleSource, loadFromPath, reloadFromDisk, t])
+  }, [
+    doSave,
+    printDoc,
+    zoomIn,
+    zoomOut,
+    openFind,
+    openGoto,
+    sourceMode,
+    toggleSource,
+    loadFromPath,
+    reloadFromDisk,
+    t,
+  ])
 
   // Chromium reports trackpad pinch as ctrl+wheel. Also support Cmd/Ctrl+scroll
   // while the pointer is over the document canvas.
@@ -1257,6 +1340,45 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
           <TagsPane onOpen={(path) => void window.markdownApi.openSourcePath(path)} />
         )}
         <div className="app-content">
+          {forceText && (
+            <div className="text-toolbar" role="toolbar" aria-label={t('textTools')}>
+              <button
+                type="button"
+                className="text-tool-btn"
+                title={t('findTip')}
+                onClick={() => openFind(false)}
+              >
+                {t('findPlaceholder')}
+              </button>
+              <button
+                type="button"
+                className="text-tool-btn"
+                title={t('textGoToLine')}
+                onClick={openGoto}
+              >
+                {t('textGoToLine')}
+              </button>
+              <span className="text-toolbar-spacer" />
+              <button
+                type="button"
+                className="text-tool-btn"
+                aria-pressed={wordWrap}
+                title={t('textWordWrap')}
+                onClick={toggleWordWrap}
+              >
+                {t('textWordWrap')}
+              </button>
+              <button
+                type="button"
+                className="text-tool-btn"
+                aria-pressed={showWhitespace}
+                title={t('textShowWhitespace')}
+                onClick={toggleWhitespace}
+              >
+                {t('textShowWhitespace')}
+              </button>
+            </div>
+          )}
           {diskNotice && (
             <div className="disk-notice" role="status">
               <span>{t(diskNotice === 'changed' ? 'diskChangedMsg' : 'diskConflictMsg')}</span>
@@ -1291,6 +1413,11 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
                   ref={sourceRef}
                   initialText={sourceTextRef.current}
                   mode={textMode === 'json' ? 'json' : 'plain'}
+                  showWhitespace={forceText && showWhitespace}
+                  wordWrap={wordWrap}
+                  eol={sourceFormat.eol}
+                  bom={sourceFormat.bom}
+                  onCursor={setCursorPosition}
                   onChange={(text) => {
                     sourceTextRef.current = text
                     setSourceRev((n) => n + 1)
@@ -1335,8 +1462,22 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
                   })}
                 </span>
               )}
+              {sourceMode && (
+                <span className="status-item status-cursor">
+                  {t('textCursorPosition', {
+                    line: cursorPosition.line,
+                    col: cursorPosition.column,
+                  })}
+                </span>
+              )}
             </div>
             <div className="status-right">
+              {sourceMode && (
+                <span className="status-item status-text-meta" title={t('textEndOfLine')}>
+                  {sourceFormat.eol === '\r\n' ? 'CRLF' : 'LF'} · UTF-8
+                  {sourceFormat.bom ? ' BOM' : ''}
+                </span>
+              )}
               {statusText && (
                 <span className={`status-save status-${saveState}`}>{statusText}</span>
               )}
@@ -1382,6 +1523,50 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
           state={wikiSuggestState}
           onDismiss={() => setWikiSuggestState(null)}
         />
+      )}
+      {gotoOpen && (
+        <div
+          className="text-goto-backdrop"
+          role="presentation"
+          onMouseDown={() => setGotoOpen(false)}
+        >
+          <div
+            className="text-goto"
+            role="dialog"
+            aria-modal="true"
+            aria-label={t('textGoToLine')}
+            onMouseDown={(event) => event.stopPropagation()}
+          >
+            <label className="text-goto-label" htmlFor="text-goto-line">
+              {t('textLineNumber')}
+            </label>
+            <input
+              id="text-goto-line"
+              className="text-goto-input"
+              autoFocus
+              inputMode="numeric"
+              value={gotoValue}
+              onChange={(event) => setGotoValue(event.target.value.replace(/[^0-9]/g, ''))}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault()
+                  applyGoto()
+                } else if (event.key === 'Escape') {
+                  event.preventDefault()
+                  setGotoOpen(false)
+                }
+              }}
+            />
+            <div className="text-goto-actions">
+              <button type="button" className="text-tool-btn" onClick={() => setGotoOpen(false)}>
+                {t('cancel')}
+              </button>
+              <button type="button" className="text-tool-btn text-tool-primary" onClick={applyGoto}>
+                {t('textGo')}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
       <ToastHost />
       {graphOpen && (

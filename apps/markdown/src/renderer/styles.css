@@ -1720,6 +1720,133 @@ div.tiptap-mathematics-render {
   min-width: 0;
 }
 
+/* ---- Text tab: view controls, hidden characters, go-to-line ---- */
+.text-toolbar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 30px;
+  padding: 0 8px;
+  overflow-x: auto;
+  white-space: nowrap;
+  background: var(--surface-subtle);
+  border-bottom: 1px solid var(--border);
+}
+
+.text-toolbar-spacer {
+  flex: 1 0 12px;
+}
+
+.text-tool-btn {
+  flex-shrink: 0;
+  padding: 3px 9px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.text-tool-btn:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.text-tool-btn[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.text-tool-primary {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* Notepad++-style line-ending label; the BOM pill marks a byte-order mark */
+.cm-eol-mark {
+  margin-left: 6px;
+  color: var(--text-dim);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+  user-select: none;
+}
+
+.cm-bom-mark {
+  display: inline-block;
+  margin-right: 3px;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--hover);
+  color: var(--text-dim);
+  font-size: 9px;
+  letter-spacing: 0.05em;
+  vertical-align: middle;
+  user-select: none;
+}
+
+.status-cursor,
+.status-text-meta {
+  font-variant-numeric: tabular-nums;
+}
+
+.status-text-meta {
+  margin-right: 0;
+}
+
+.text-goto-backdrop {
+  --text-goto-dim: rgb(0 0 0 / 22%);
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--text-goto-dim);
+}
+
+.text-goto {
+  box-sizing: border-box;
+  width: 250px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  box-shadow: 0 12px 40px var(--md-shadow-color);
+}
+
+.text-goto-label {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.text-goto-input {
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.text-goto-input:focus {
+  outline: 2px solid var(--md-focus-ring-blue);
+  outline-offset: 0;
+}
+
+.text-goto-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
 /* Image host configuration dialog (genoffice#388). Colors come from the shared
  * tokens (theming rules in CLAUDE.md); the two raw values live on
  * custom-property definitions, the only place raw colors are allowed. */

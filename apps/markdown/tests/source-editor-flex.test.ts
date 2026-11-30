@@ -34,7 +34,10 @@ function render(): { host: HTMLElement; unmount: () => void } {
           initialText: '{"key": "value"}',
           mode: 'json',
           onChange: () => {},
-          spellcheck: false,
+          showWhitespace: false,
+          wordWrap: true,
+          eol: '\n',
+          bom: false,
         }),
       ),
     ),
@@ -44,6 +47,35 @@ function render(): { host: HTMLElement; unmount: () => void } {
   // the node the layout rule has to reach: .cm-editor's own parent
   const host = cm!.parentElement as HTMLElement
   return { host, unmount: () => void act(() => root.unmount()) }
+}
+
+function renderText(
+  initialText: string,
+  props: Partial<{
+    showWhitespace: boolean
+    wordWrap: boolean
+    eol: '\n' | '\r\n'
+    bom: boolean
+  }>,
+): { container: HTMLElement; unmount: () => void } {
+  const container = document.createElement('div')
+  document.body.appendChild(container)
+  const root = createRoot(container)
+  act(() =>
+    root.render(
+      createElement(PlainTextEditor, {
+        initialText,
+        mode: 'plain',
+        onChange: () => {},
+        showWhitespace: true,
+        wordWrap: true,
+        eol: '\n',
+        bom: false,
+        ...props,
+      }),
+    ),
+  )
+  return { container, unmount: () => void act(() => root.unmount()) }
 }
 
 describe('the .txt/.json source view fills its pane', () => {
@@ -62,5 +94,52 @@ describe('the .txt/.json source view fills its pane', () => {
     const { host, unmount } = render()
     expect(host.parentElement?.className).toBe('source-editor')
     unmount()
+  })
+})
+
+describe('the Text tab shows hidden characters', () => {
+  it('marks spaces, line endings and the BOM when enabled', () => {
+    const { container, unmount } = renderText('a b\nc\n', {
+      showWhitespace: true,
+      eol: '\n',
+      bom: true,
+    })
+    expect(container.querySelectorAll('.cm-highlightSpace').length).toBeGreaterThan(0)
+    expect([...container.querySelectorAll('.cm-eol-mark')].map((el) => el.textContent)).toEqual([
+      'LF',
+      'LF',
+    ])
+    expect(container.querySelector('.cm-bom-mark')?.textContent).toBe('BOM')
+    unmount()
+  })
+
+  it('labels CRLF files with CRLF', () => {
+    const { container, unmount } = renderText('a\nb\n', { eol: '\r\n' })
+    expect([...container.querySelectorAll('.cm-eol-mark')].map((el) => el.textContent)).toEqual([
+      'CRLF',
+      'CRLF',
+    ])
+    unmount()
+  })
+
+  it('draws nothing when the toggle is off', () => {
+    const { container, unmount } = renderText('a b\nc\n', {
+      showWhitespace: false,
+      bom: true,
+    })
+    expect(container.querySelectorAll('.cm-eol-mark')).toHaveLength(0)
+    expect(container.querySelectorAll('.cm-highlightSpace')).toHaveLength(0)
+    expect(container.querySelectorAll('.cm-bom-mark')).toHaveLength(0)
+    unmount()
+  })
+
+  it('word wrap is the default and can be turned off', () => {
+    const wrapped = renderText('a long line', { wordWrap: true })
+    expect(wrapped.container.querySelector('.cm-content.cm-lineWrapping')).not.toBeNull()
+    wrapped.unmount()
+
+    const unwrapped = renderText('a long line', { wordWrap: false })
+    expect(unwrapped.container.querySelector('.cm-content.cm-lineWrapping')).toBeNull()
+    unwrapped.unmount()
   })
 })
