@@ -29,17 +29,15 @@ describe('the app icon fills its canvas', () => {
     for (let i = 3; i < small.data.length; i += 4) expect(small.data[i]).toBe(255)
   })
 
-  it('keeps the six document colours in the clean 3x2 grid', () => {
+  it('keeps the six document colours in the clean radial layout', () => {
     const png = readPng('icon.png')
     const samples: Array<[number, number, [number, number, number]]> = [
-      // top row
-      [170, 80, [0x32, 0x76, 0xcd]], // Word
-      [512, 80, [0x4f, 0xa1, 0x6b]], // Excel
-      [853, 80, [0xd3, 0x39, 0x22]], // PPT
-      // bottom row
-      [170, 900, [0x8b, 0x5c, 0xf6]], // Markdown
-      [512, 900, [0x64, 0x74, 0x8b]], // Text
-      [853, 900, [0xef, 0x44, 0x44]], // PDF
+      [256, 200, [0x32, 0x76, 0xcd]], // Word, top-left
+      [768, 200, [0x4f, 0xa1, 0x6b]], // Excel, top-right
+      [900, 512, [0xd3, 0x39, 0x22]], // PPT, right
+      [768, 824, [0x8b, 0x5c, 0xf6]], // Markdown, bottom-right
+      [256, 824, [0x64, 0x74, 0x8b]], // Text, bottom-left
+      [124, 512, [0xef, 0x44, 0x44]], // PDF, left
     ]
     for (const [x, y, colour] of samples) {
       const i = (y * png.width + x) * 4
