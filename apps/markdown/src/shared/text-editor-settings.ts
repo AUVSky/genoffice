@@ -36,7 +36,6 @@ export const TEXT_FONT_OPTIONS: readonly TextFontOption[] = [
   { id: 'courier', label: 'Courier New', stack: "'Courier New', Courier, monospace" },
 ]
 
-export const TEXT_FONT_SIZES = [11, 12, 13, 14, 15, 16, 18, 20, 22, 24] as const
 export const TEXT_LINE_HEIGHTS = [1.2, 1.4, 1.6, 1.8, 2] as const
 export const TEXT_TAB_SIZES = [2, 4, 8] as const
 
@@ -63,6 +62,13 @@ function bool(value: unknown, fallback: boolean): boolean {
   return typeof value === 'boolean' ? value : fallback
 }
 
+/** Font size is deliberately unbounded above 1px: the reader can type any size. */
+function fontPx(value: unknown): number {
+  const n = typeof value === 'number' ? value : Number(value)
+  if (!Number.isFinite(n) || n <= 0) return DEFAULT_TEXT_EDITOR_SETTINGS.fontSize
+  return Math.max(1, Math.round(n))
+}
+
 /** Keep a value on one of the dialog's options so its <select> never renders blank. */
 function nearestOption(value: unknown, options: readonly number[], fallback: number): number {
   const n = typeof value === 'number' ? value : Number(value)
@@ -83,7 +89,7 @@ export function normalizeTextEditorSettings(raw: unknown): TextEditorSettings {
       : DEFAULT_TEXT_EDITOR_SETTINGS.fontId
   return {
     fontId,
-    fontSize: nearestOption(value.fontSize, TEXT_FONT_SIZES, DEFAULT_TEXT_EDITOR_SETTINGS.fontSize),
+    fontSize: fontPx(value.fontSize),
     lineHeight: nearestOption(
       value.lineHeight,
       TEXT_LINE_HEIGHTS,

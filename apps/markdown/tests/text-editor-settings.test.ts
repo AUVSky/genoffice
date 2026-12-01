@@ -30,7 +30,7 @@ describe('text editor settings', () => {
     })
   })
 
-  it('clamps hand-edited or stale values back into the offered range', () => {
+  it('leaves font size unbounded while fixing the other invalid values', () => {
     const settings = normalizeTextEditorSettings({
       fontId: 'missing',
       fontSize: 999,
@@ -40,11 +40,22 @@ describe('text editor settings', () => {
       wordWrap: false,
     })
     expect(settings.fontId).toBe(DEFAULT_TEXT_EDITOR_SETTINGS.fontId)
-    expect(settings.fontSize).toBe(24)
+    expect(settings.fontSize).toBe(999)
     expect(settings.lineHeight).toBe(2)
     expect(settings.tabSize).toBe(DEFAULT_TEXT_EDITOR_SETTINGS.tabSize)
     expect(settings.lineNumbers).toBe(true)
     expect(settings.wordWrap).toBe(false)
+  })
+
+  it('keeps any positive font size and falls back only for zero/invalid', () => {
+    expect(normalizeTextEditorSettings({ fontSize: 80 }).fontSize).toBe(80)
+    expect(normalizeTextEditorSettings({ fontSize: 0.4 }).fontSize).toBe(1)
+    expect(normalizeTextEditorSettings({ fontSize: 0 }).fontSize).toBe(
+      DEFAULT_TEXT_EDITOR_SETTINGS.fontSize,
+    )
+    expect(normalizeTextEditorSettings({ fontSize: 'not a number' }).fontSize).toBe(
+      DEFAULT_TEXT_EDITOR_SETTINGS.fontSize,
+    )
   })
 
   it('migrates the two old per-toggle keys when no settings object exists', () => {

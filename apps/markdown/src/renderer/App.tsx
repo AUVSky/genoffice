@@ -41,7 +41,6 @@ import {
   loadTextEditorSettings,
   normalizeTextEditorSettings,
   saveTextEditorSettings,
-  TEXT_FONT_SIZES,
   type TextEditorSettings,
 } from '../shared/text-editor-settings'
 import { TextEditorSettingsDialog } from './components/TextEditorSettingsDialog'
@@ -185,10 +184,6 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
   const plainTextSettings = useMemo(
     () => (forceText ? editorSettings : { ...editorSettings, showWhitespace: false }),
     [editorSettings, forceText],
-  )
-  const fontSizeIndex = Math.max(
-    0,
-    (TEXT_FONT_SIZES as readonly number[]).indexOf(editorSettings.fontSize),
   )
   const [sourceFormat, setSourceFormat] = useState<SourceTextFormat>({
     bom: false,
@@ -1102,18 +1097,10 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
     updateEditorSettings({ wordWrap: !editorSettings.wordWrap })
   }, [editorSettings.wordWrap, updateEditorSettings])
 
-  /** ⌘-/⌘+ walk the same font-size ladder as the settings dialog. */
+  /** ⌘-/⌘+ step the font size by 1px; there is no upper bound. */
   const stepFontSize = useCallback((direction: 1 | -1) => {
     setEditorSettings((previous) => {
-      const sizes: readonly number[] = TEXT_FONT_SIZES
-      const currentIndex = sizes.indexOf(previous.fontSize)
-      const nextIndex =
-        currentIndex >= 0
-          ? Math.min(sizes.length - 1, Math.max(0, currentIndex + direction))
-          : direction > 0
-            ? 0
-            : sizes.length - 1
-      const fontSize = sizes[nextIndex]
+      const fontSize = Math.max(1, previous.fontSize + direction)
       if (fontSize === previous.fontSize) return previous
       const next = normalizeTextEditorSettings({ ...previous, fontSize })
       saveTextEditorSettings(next)
@@ -1680,33 +1667,19 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
                     className="zoom-btn"
                     aria-label={`${t('textSettingsFontSize')} −`}
                     onClick={() => stepFontSize(-1)}
-                    disabled={fontSizeIndex <= 0}
+                    disabled={editorSettings.fontSize <= 1}
                   >
                     −
                   </button>
-                  <input
-                    className="zoom-slider"
-                    type="range"
-                    min={0}
-                    max={TEXT_FONT_SIZES.length - 1}
-                    step={1}
-                    value={fontSizeIndex}
-                    aria-label={t('textSettingsFontSize')}
-                    onChange={(event) => {
-                      const size = TEXT_FONT_SIZES[Number(event.target.value)]
-                      if (size !== undefined) updateEditorSettings({ fontSize: size })
-                    }}
-                  />
+                  <span className="zoom-value">{editorSettings.fontSize}px</span>
                   <button
                     type="button"
                     className="zoom-btn"
                     aria-label={`${t('textSettingsFontSize')} +`}
                     onClick={() => stepFontSize(1)}
-                    disabled={fontSizeIndex >= TEXT_FONT_SIZES.length - 1}
                   >
                     +
                   </button>
-                  <span className="zoom-value">{editorSettings.fontSize}px</span>
                 </>
               ) : (
                 <>

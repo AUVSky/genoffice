@@ -1958,6 +1958,60 @@ div.tiptap-mathematics-render {
   outline-offset: 0;
 }
 
+.text-settings-number {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+}
+
+.text-settings-number button {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.text-settings-number button:hover {
+  background: var(--hover);
+}
+
+.text-settings-number input {
+  width: 76px;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: right;
+  appearance: textfield;
+}
+
+.text-settings-number input::-webkit-outer-spin-button,
+.text-settings-number input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.text-settings-number input:focus-visible {
+  outline: 2px solid var(--md-focus-ring-blue);
+  outline-offset: 0;
+}
+
+.text-settings-unit {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
 .text-settings-checks {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));

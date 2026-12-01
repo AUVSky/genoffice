@@ -1,8 +1,7 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useI18n } from '../i18n/locale'
 import {
   TEXT_FONT_OPTIONS,
-  TEXT_FONT_SIZES,
   TEXT_LINE_HEIGHTS,
   TEXT_TAB_SIZES,
   type TextEditorSettings,
@@ -28,6 +27,11 @@ interface Props {
 export function TextEditorSettingsDialog({ settings, onChange, onReset, onClose }: Props) {
   const { t } = useI18n()
   const dialogRef = useRef<HTMLDivElement>(null)
+  const [fontSizeText, setFontSizeText] = useState(String(settings.fontSize))
+
+  useEffect(() => {
+    setFontSizeText(String(settings.fontSize))
+  }, [settings.fontSize])
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -84,19 +88,42 @@ export function TextEditorSettingsDialog({ settings, onChange, onReset, onClose 
             </select>
           </label>
 
-          <label className="text-settings-row">
+          <div className="text-settings-row">
             <span className="text-settings-label">{t('textSettingsFontSize')}</span>
-            <select
-              value={settings.fontSize}
-              onChange={(event) => onChange({ fontSize: Number(event.target.value) })}
-            >
-              {TEXT_FONT_SIZES.map((size) => (
-                <option key={size} value={size}>
-                  {size} px
-                </option>
-              ))}
-            </select>
-          </label>
+            <div className="text-settings-number">
+              <button
+                type="button"
+                onClick={() => onChange({ fontSize: Math.max(1, settings.fontSize - 1) })}
+                aria-label={`${t('textSettingsFontSize')} −`}
+              >
+                −
+              </button>
+              <input
+                type="number"
+                inputMode="numeric"
+                step={1}
+                value={fontSizeText}
+                aria-label={t('textSettingsFontSize')}
+                onChange={(event) => {
+                  const raw = event.target.value
+                  setFontSizeText(raw)
+                  const size = Number(raw)
+                  if (Number.isFinite(size) && size >= 1) {
+                    onChange({ fontSize: Math.round(size) })
+                  }
+                }}
+                onBlur={() => setFontSizeText(String(settings.fontSize))}
+              />
+              <button
+                type="button"
+                onClick={() => onChange({ fontSize: settings.fontSize + 1 })}
+                aria-label={`${t('textSettingsFontSize')} +`}
+              >
+                +
+              </button>
+              <span className="text-settings-unit">px</span>
+            </div>
+          </div>
 
           <label className="text-settings-row">
             <span className="text-settings-label">{t('textSettingsLineHeight')}</span>
