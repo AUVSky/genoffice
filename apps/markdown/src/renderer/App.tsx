@@ -41,6 +41,7 @@ import {
   loadTextEditorSettings,
   normalizeTextEditorSettings,
   saveTextEditorSettings,
+  TEXT_FONT_SIZES,
   type TextEditorSettings,
 } from '../shared/text-editor-settings'
 import { TextEditorSettingsDialog } from './components/TextEditorSettingsDialog'
@@ -184,6 +185,10 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
   const plainTextSettings = useMemo(
     () => (forceText ? editorSettings : { ...editorSettings, showWhitespace: false }),
     [editorSettings, forceText],
+  )
+  const fontSizeIndex = Math.max(
+    0,
+    (TEXT_FONT_SIZES as readonly number[]).indexOf(editorSettings.fontSize),
   )
   const [sourceFormat, setSourceFormat] = useState<SourceTextFormat>({
     bom: false,
@@ -1097,6 +1102,37 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
     updateEditorSettings({ wordWrap: !editorSettings.wordWrap })
   }, [editorSettings.wordWrap, updateEditorSettings])
 
+  /** ⌘-/⌘+ walk the same font-size ladder as the settings dialog. */
+  const stepFontSize = useCallback((direction: 1 | -1) => {
+    setEditorSettings((previous) => {
+      const sizes: readonly number[] = TEXT_FONT_SIZES
+      const currentIndex = sizes.indexOf(previous.fontSize)
+      const nextIndex =
+        currentIndex >= 0
+          ? Math.min(sizes.length - 1, Math.max(0, currentIndex + direction))
+          : direction > 0
+            ? 0
+            : sizes.length - 1
+      const fontSize = sizes[nextIndex]
+      if (fontSize === previous.fontSize) return previous
+      const next = normalizeTextEditorSettings({ ...previous, fontSize })
+      saveTextEditorSettings(next)
+      return next
+    })
+  }, [])
+
+  const resetFontSize = useCallback(() => {
+    setEditorSettings((previous) => {
+      const next = normalizeTextEditorSettings({
+        ...previous,
+        fontSize: DEFAULT_TEXT_EDITOR_SETTINGS.fontSize,
+      })
+      if (next.fontSize === previous.fontSize) return previous
+      saveTextEditorSettings(next)
+      return next
+    })
+  }, [])
+
   const openGoto = useCallback(() => {
     if (!sourceMode) return
     setGotoValue(String(cursorPosition.line))
@@ -1325,13 +1361,16 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
         toggleSource()
       } else if (key === '=' || key === '+') {
         event.preventDefault()
-        zoomIn()
+        if (sourceMode) stepFontSize(1)
+        else zoomIn()
       } else if (key === '-' || key === '_') {
         event.preventDefault()
-        zoomOut()
+        if (sourceMode) stepFontSize(-1)
+        else zoomOut()
       } else if (key === '0') {
         event.preventDefault()
-        setZoom(100)
+        if (sourceMode) resetFontSize()
+        else setZoom(100)
       }
     }
     window.addEventListener('keydown', onKeyDown, true)
@@ -1348,6 +1387,8 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
     printDoc,
     zoomIn,
     zoomOut,
+    stepFontSize,
+    resetFontSize,
     openFind,
     openGoto,
     sourceMode,
@@ -1632,35 +1673,74 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
               {statusText && (
                 <span className={`status-save status-${saveState}`}>{statusText}</span>
               )}
-              <button
-                type="button"
-                className="zoom-btn"
-                aria-label={t('zoomOut')}
-                onClick={zoomOut}
-                disabled={zoom <= MIN_ZOOM}
-              >
-                −
-              </button>
-              <input
-                className="zoom-slider"
-                type="range"
-                min={MIN_ZOOM}
-                max={MAX_ZOOM}
-                step={ZOOM_STEP}
-                value={Math.round(zoom)}
-                aria-label={t('zoom')}
-                onChange={(event) => setZoom(Number(event.target.value))}
-              />
-              <button
-                type="button"
-                className="zoom-btn"
-                aria-label={t('zoomIn')}
-                onClick={zoomIn}
-                disabled={zoom >= MAX_ZOOM}
-              >
-                +
-              </button>
-              <span className="zoom-value">{Math.round(zoom)}%</span>
+              {sourceMode ? (
+                <>
+                  <button
+                    type="button"
+                    className="zoom-btn"
+                    aria-label={`${t('textSettingsFontSize')} −`}
+                    onClick={() => stepFontSize(-1)}
+                    disabled={fontSizeIndex <= 0}
+                  >
+                    −
+                  </button>
+                  <input
+                    className="zoom-slider"
+                    type="range"
+                    min={0}
+                    max={TEXT_FONT_SIZES.length - 1}
+                    step={1}
+                    value={fontSizeIndex}
+                    aria-label={t('textSettingsFontSize')}
+                    onChange={(event) => {
+                      const size = TEXT_FONT_SIZES[Number(event.target.value)]
+                      if (size !== undefined) updateEditorSettings({ fontSize: size })
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="zoom-btn"
+                    aria-label={`${t('textSettingsFontSize')} +`}
+                    onClick={() => stepFontSize(1)}
+                    disabled={fontSizeIndex >= TEXT_FONT_SIZES.length - 1}
+                  >
+                    +
+                  </button>
+                  <span className="zoom-value">{editorSettings.fontSize}px</span>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="zoom-btn"
+                    aria-label={t('zoomOut')}
+                    onClick={zoomOut}
+                    disabled={zoom <= MIN_ZOOM}
+                  >
+                    −
+                  </button>
+                  <input
+                    className="zoom-slider"
+                    type="range"
+                    min={MIN_ZOOM}
+                    max={MAX_ZOOM}
+                    step={ZOOM_STEP}
+                    value={Math.round(zoom)}
+                    aria-label={t('zoom')}
+                    onChange={(event) => setZoom(Number(event.target.value))}
+                  />
+                  <button
+                    type="button"
+                    className="zoom-btn"
+                    aria-label={t('zoomIn')}
+                    onClick={zoomIn}
+                    disabled={zoom >= MAX_ZOOM}
+                  >
+                    +
+                  </button>
+                  <span className="zoom-value">{Math.round(zoom)}%</span>
+                </>
+              )}
             </div>
           </footer>
         </div>
