@@ -39,7 +39,6 @@ function render(): { host: HTMLElement; unmount: () => void } {
           mode: 'json',
           onChange: () => {},
           settings: { ...DEFAULT_TEXT_EDITOR_SETTINGS, showWhitespace: false },
-          eol: '\n',
           bom: false,
         }),
       ),
@@ -54,9 +53,9 @@ function render(): { host: HTMLElement; unmount: () => void } {
 
 function renderText(
   initialText: string,
-  props: Partial<TextEditorSettings> & { eol?: '\n' | '\r\n'; bom?: boolean },
+  props: Partial<TextEditorSettings> & { bom?: boolean },
 ): { container: HTMLElement; unmount: () => void } {
-  const { eol = '\n', bom = false, ...overrides } = props
+  const { bom = false, ...overrides } = props
   const container = document.createElement('div')
   document.body.appendChild(container)
   const root = createRoot(container)
@@ -67,7 +66,6 @@ function renderText(
         mode: 'plain',
         onChange: () => {},
         settings: { ...DEFAULT_TEXT_EDITOR_SETTINGS, ...overrides },
-        eol,
         bom,
       }),
     ),
@@ -95,27 +93,14 @@ describe('the .txt/.json source view fills its pane', () => {
 })
 
 describe('the Text tab shows hidden characters', () => {
-  it('marks spaces, line endings and the BOM when enabled', () => {
+  it('marks spaces and the BOM but leaves the line breaks clean', () => {
     const { container, unmount } = renderText('a b\nc\n', {
       showWhitespace: true,
-      eol: '\n',
       bom: true,
     })
     expect(container.querySelectorAll('.cm-highlightSpace').length).toBeGreaterThan(0)
-    expect([...container.querySelectorAll('.cm-eol-mark')].map((el) => el.textContent)).toEqual([
-      'LF',
-      'LF',
-    ])
+    expect(container.querySelectorAll('.cm-eol-mark')).toHaveLength(0)
     expect(container.querySelector('.cm-bom-mark')?.textContent).toBe('BOM')
-    unmount()
-  })
-
-  it('labels CRLF files with CRLF', () => {
-    const { container, unmount } = renderText('a\nb\n', { eol: '\r\n' })
-    expect([...container.querySelectorAll('.cm-eol-mark')].map((el) => el.textContent)).toEqual([
-      'CRLF',
-      'CRLF',
-    ])
     unmount()
   })
 

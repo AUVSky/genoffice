@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
-import { Annotation, Compartment, EditorState, type Extension, type Range } from '@codemirror/state'
+import { Annotation, Compartment, EditorState, type Extension } from '@codemirror/state'
 import {
   Decoration,
   EditorView,
@@ -15,10 +15,7 @@ import {
   highlightTrailingWhitespace,
   highlightWhitespace,
   scrollPastEnd,
-  ViewPlugin,
   WidgetType,
-  type DecorationSet,
-  type ViewUpdate,
 } from '@codemirror/view'
 import {
   defaultKeymap,
@@ -50,29 +47,6 @@ import { transformBlock } from './text-transforms'
 /** Marks the load dispatch so replacing the buffer is not read back as a user edit */
 const Loaded = Annotation.define<boolean>()
 
-/** Notepad++-style line-ending label drawn at the end of every line that has a break. */
-class EolMarkWidget extends WidgetType {
-  constructor(readonly label: string) {
-    super()
-  }
-
-  eq(other: EolMarkWidget): boolean {
-    return other.label === this.label
-  }
-
-  toDOM(): HTMLElement {
-    const span = document.createElement('span')
-    span.className = 'cm-eol-mark'
-    span.textContent = this.label
-    span.setAttribute('aria-hidden', 'true')
-    return span
-  }
-
-  ignoreEvent(): boolean {
-    return true
-  }
-}
-
 class BomMarkWidget extends WidgetType {
   toDOM(): HTMLElement {
     const span = document.createElement('span')
@@ -87,51 +61,11 @@ class BomMarkWidget extends WidgetType {
   }
 }
 
-/** only the visible lines are decorated, so a large log is not walked on every scroll */
-function buildEolMarks(view: EditorView, label: string): DecorationSet {
-  const marks: Range<Decoration>[] = []
-  const doc = view.state.doc
-  for (const visible of view.visibleRanges) {
-    let line = doc.lineAt(visible.from)
-    for (;;) {
-      if (line.to < doc.length) {
-        marks.push(Decoration.widget({ widget: new EolMarkWidget(label), side: 1 }).range(line.to))
-      }
-      if (line.to >= visible.to || line.number >= doc.lines) break
-      line = doc.line(line.number + 1)
-    }
-  }
-  return Decoration.set(marks, true)
-}
-
-const eolMarkExtension = (label: string) =>
-  ViewPlugin.fromClass(
-    class {
-      decorations: DecorationSet
-
-      constructor(view: EditorView) {
-        this.decorations = buildEolMarks(view, label)
-      }
-
-      update(update: ViewUpdate): void {
-        if (update.docChanged || update.viewportChanged) {
-          this.decorations = buildEolMarks(update.view, label)
-        }
-      }
-    },
-    { decorations: (value) => value.decorations },
-  )
-
 /** the characters CodeMirror's own highlightSpecialChars does not cover */
-function invisibleCharacterExtensions(
-  show: boolean,
-  eol: '\n' | '\r\n' | '\r',
-  bom: boolean,
-): Extension {
+function invisibleCharacterExtensions(show: boolean, bom: boolean): Extension {
   if (!show) return []
   return [
     highlightWhitespace(),
-    eolMarkExtension(eol === '\r\n' ? 'CRLF' : eol === '\r' ? 'CR' : 'LF'),
     ...(bom
       ? [
           EditorView.decorations.of(
@@ -172,8 +106,6 @@ interface Props {
   onChange: (text: string) => void
   /** persisted Text-tab view settings (font, gutters, tabs, wrapping, hidden characters) */
   settings: TextEditorSettings
-  /** the file's line endings, shown at every line end while whitespace is on */
-  eol: '\n' | '\r\n' | '\r'
   /** the file has a UTF-8 BOM; shown at the start while whitespace is on */
   bom: boolean
   onCursor?: (position: TextCursorPosition) => void
@@ -197,7 +129,7 @@ const theme = EditorView.theme({
   '.cm-content': { caretColor: 'var(--text)' },
   '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--text)' },
   '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground':
-    { backgroundColor: 'var(--accent-soft)' },
+    { backgroundColor: 'var(--md-text-selection)' },
   '.cm-activeLine': { backgroundColor: 'var(--hover)' },
   '.cm-gutters': {
     backgroundColor: 'var(--surface)',
@@ -218,11 +150,7 @@ function settingsTheme(settings: TextEditorSettings): Extension {
   })
 }
 
-function viewSettingsExtensions(
-  settings: TextEditorSettings,
-  eol: '\n' | '\r\n' | '\r',
-  bom: boolean,
-): Extension {
+function viewSettingsExtensions(settings: TextEditorSettings, bom: boolean): Extension {
   return [
     ...(settings.lineNumbers ? [lineNumbers(), highlightActiveLineGutter()] : []),
     ...(settings.highlightActiveLine ? [highlightActiveLine()] : []),
@@ -230,7 +158,7 @@ function viewSettingsExtensions(
     EditorState.tabSize.of(settings.tabSize),
     indentUnit.of(settings.indentWithTabs ? '\t' : ' '.repeat(settings.tabSize)),
     ...(settings.wordWrap ? [EditorView.lineWrapping] : []),
-    invisibleCharacterExtensions(settings.showWhitespace, eol, bom),
+    invisibleCharacterExtensions(settings.showWhitespace, bom),
     ...(settings.highlightTrailingWhitespace ? [highlightTrailingWhitespace()] : []),
     ...(settings.scrollPastEnd ? [scrollPastEnd()] : []),
     settingsTheme(settings),
@@ -258,7 +186,7 @@ function extensionsFor(mode: Props['mode']) {
 }
 
 export const PlainTextEditor = forwardRef<PlainTextEditorHandle, Props>(function PlainTextEditor(
-  { initialText, mode, onChange, settings, eol, bom, onCursor, className },
+  { initialText, mode, onChange, settings, bom, onCursor, className },
   ref,
 ) {
   const hostRef = useRef<HTMLDivElement>(null)
@@ -288,7 +216,7 @@ export const PlainTextEditor = forwardRef<PlainTextEditorHandle, Props>(function
         doc: initialText,
         extensions: [
           ...extensionsFor(mode),
-          viewSettingsCompartment.of(viewSettingsExtensions(settings, eol, bom)),
+          viewSettingsCompartment.of(viewSettingsExtensions(settings, bom)),
           EditorView.contentAttributes.of({ spellcheck: 'false' }),
           EditorView.updateListener.of((update) => {
             if (update.selectionSet || update.docChanged) reportCursor()
@@ -320,9 +248,9 @@ export const PlainTextEditor = forwardRef<PlainTextEditorHandle, Props>(function
     const view = viewRef.current
     if (!view) return
     view.dispatch({
-      effects: viewSettingsCompartment.reconfigure(viewSettingsExtensions(settings, eol, bom)),
+      effects: viewSettingsCompartment.reconfigure(viewSettingsExtensions(settings, bom)),
     })
-  }, [settings, eol, bom, viewSettingsCompartment])
+  }, [settings, bom, viewSettingsCompartment])
 
   useImperativeHandle(ref, () => ({
     setDoc(text) {

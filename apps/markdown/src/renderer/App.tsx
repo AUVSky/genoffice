@@ -1594,7 +1594,6 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
                   initialText={sourceTextRef.current}
                   mode={textMode === 'json' ? 'json' : 'plain'}
                   settings={plainTextSettings}
-                  eol={sourceFormat.eol}
                   bom={sourceFormat.bom}
                   onCursor={setCursorPosition}
                   onChange={(text) => {

@@ -1804,16 +1804,7 @@ div.tiptap-mathematics-render {
   font-weight: 600;
 }
 
-/* Notepad++-style line-ending label; the BOM pill marks a byte-order mark */
-.cm-eol-mark {
-  margin-left: 6px;
-  color: var(--text-dim);
-  font-size: 10px;
-  letter-spacing: 0.04em;
-  pointer-events: none;
-  user-select: none;
-}
-
+/* the BOM pill marks a byte-order mark at the start of the buffer */
 .cm-bom-mark {
   display: inline-block;
   margin-right: 3px;
