@@ -5,6 +5,7 @@ import {
   loadTextEditorSettings,
   normalizeTextEditorSettings,
   saveTextEditorSettings,
+  textFontOptionsFor,
 } from '../src/shared/text-editor-settings'
 
 function memoryStorage(initial: Record<string, string> = {}) {
@@ -81,5 +82,23 @@ describe('text editor settings', () => {
 
     storage.values.set(TEXT_EDITOR_SETTINGS_KEY, '{not json')
     expect(loadTextEditorSettings(storage)).toEqual(DEFAULT_TEXT_EDITOR_SETTINGS)
+  })
+
+  it('offers the faces each desktop actually ships', () => {
+    const ids = (platform: 'darwin' | 'win32' | 'linux') =>
+      textFontOptionsFor(platform).map((option) => option.id)
+
+    expect(ids('win32')).toEqual(
+      expect.arrayContaining(['system', 'consolas', 'cascadia', 'lucida-console', 'courier']),
+    )
+    expect(ids('win32')).not.toContain('menlo')
+    expect(ids('win32')).not.toContain('monaco')
+    expect(ids('win32')).not.toContain('sf-mono')
+
+    expect(ids('darwin')).toEqual(expect.arrayContaining(['system', 'sf-mono', 'menlo', 'monaco']))
+    expect(ids('darwin')).not.toContain('consolas')
+
+    expect(ids('linux')).toEqual(expect.arrayContaining(['system', 'courier']))
+    expect(ids('linux')).not.toContain('cascadia')
   })
 })

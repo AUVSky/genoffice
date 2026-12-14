@@ -4,6 +4,8 @@ import {
   TEXT_FONT_OPTIONS,
   TEXT_LINE_HEIGHTS,
   TEXT_TAB_SIZES,
+  textEditorPlatform,
+  textFontOptionsFor,
   type TextEditorSettings,
 } from '../../shared/text-editor-settings'
 
@@ -58,6 +60,16 @@ export function TextEditorSettingsDialog({ settings, onChange, onReset, onClose 
     </label>
   )
 
+  // A font stored on another OS stays selectable instead of leaving the
+  // <select> blank; the rest of the list follows this machine's faces.
+  const availableFonts = textFontOptionsFor(textEditorPlatform())
+  const fontOptions = availableFonts.some((option) => option.id === settings.fontId)
+    ? availableFonts
+    : [
+        ...availableFonts,
+        ...TEXT_FONT_OPTIONS.filter((option) => option.id === settings.fontId),
+      ]
+
   return (
     <div className="text-settings-backdrop" role="presentation" onMouseDown={onClose}>
       <div
@@ -80,7 +92,7 @@ export function TextEditorSettingsDialog({ settings, onChange, onReset, onClose 
               value={settings.fontId}
               onChange={(event) => onChange({ fontId: event.target.value })}
             >
-              {TEXT_FONT_OPTIONS.map((option) => (
+              {fontOptions.map((option) => (
                 <option key={option.id} value={option.id}>
                   {option.label}
                 </option>

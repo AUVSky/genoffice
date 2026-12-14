@@ -16,10 +16,14 @@ export interface TextEditorSettings {
   showWhitespace: boolean
 }
 
+export type TextEditorPlatform = 'darwin' | 'win32' | 'linux'
+
 export interface TextFontOption {
   id: string
   label: string
   stack: string
+  /** omitted = every platform */
+  platforms?: readonly TextEditorPlatform[]
 }
 
 /** Common monospace faces; every stack ends in the platform's generic fallback. */
@@ -29,12 +33,50 @@ export const TEXT_FONT_OPTIONS: readonly TextFontOption[] = [
     label: 'System Mono',
     stack: "'SF Mono', Menlo, Consolas, 'Courier New', monospace",
   },
-  { id: 'sf-mono', label: 'SF Mono', stack: "'SF Mono', Menlo, monospace" },
-  { id: 'menlo', label: 'Menlo', stack: 'Menlo, Consolas, monospace' },
-  { id: 'monaco', label: 'Monaco', stack: 'Monaco, Menlo, monospace' },
-  { id: 'consolas', label: 'Consolas', stack: "Consolas, 'Courier New', monospace" },
+  {
+    id: 'sf-mono',
+    label: 'SF Mono',
+    stack: "'SF Mono', Menlo, monospace",
+    platforms: ['darwin'],
+  },
+  { id: 'menlo', label: 'Menlo', stack: 'Menlo, Consolas, monospace', platforms: ['darwin'] },
+  { id: 'monaco', label: 'Monaco', stack: 'Monaco, Menlo, monospace', platforms: ['darwin'] },
+  {
+    id: 'consolas',
+    label: 'Consolas',
+    stack: "Consolas, 'Courier New', monospace",
+    platforms: ['win32'],
+  },
+  {
+    id: 'cascadia',
+    label: 'Cascadia Mono',
+    stack: "'Cascadia Mono', Consolas, monospace",
+    platforms: ['win32'],
+  },
+  {
+    id: 'lucida-console',
+    label: 'Lucida Console',
+    stack: "'Lucida Console', Consolas, monospace",
+    platforms: ['win32'],
+  },
   { id: 'courier', label: 'Courier New', stack: "'Courier New', Courier, monospace" },
 ]
+
+/** Fonts the settings dialog should offer on this OS; the stored font stays selectable. */
+export function textFontOptionsFor(platform: TextEditorPlatform): readonly TextFontOption[] {
+  return TEXT_FONT_OPTIONS.filter(
+    (option) => !option.platforms || option.platforms.includes(platform),
+  )
+}
+
+/** The renderer's OS, matching Node's platform names used by the shell. */
+export function textEditorPlatform(): TextEditorPlatform {
+  if (typeof navigator === 'undefined') return 'linux'
+  const platform = navigator.platform.toLowerCase()
+  if (platform.includes('win')) return 'win32'
+  if (platform.includes('mac')) return 'darwin'
+  return 'linux'
+}
 
 export const TEXT_LINE_HEIGHTS = [1.2, 1.4, 1.6, 1.8, 2] as const
 export const TEXT_TAB_SIZES = [2, 4, 8] as const
