@@ -6,10 +6,7 @@ import {
   keymap,
   lineNumbers,
   highlightActiveLine,
-  drawSelection,
   dropCursor,
-  rectangularSelection,
-  crosshairCursor,
   highlightSpecialChars,
   highlightActiveLineGutter,
   highlightTrailingWhitespace,
@@ -127,9 +124,7 @@ const highlight = HighlightStyle.define([
 const theme = EditorView.theme({
   '&': { height: '100%', backgroundColor: 'var(--surface)', color: 'var(--text)' },
   '.cm-content': { caretColor: 'var(--text)' },
-  '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--text)' },
-  '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground':
-    { backgroundColor: 'var(--md-text-selection)' },
+  '.cm-dropCursor': { borderLeftColor: 'var(--text)' },
   '.cm-activeLine': { backgroundColor: 'var(--hover)' },
   '.cm-gutters': {
     backgroundColor: 'var(--surface)',
@@ -165,17 +160,18 @@ function viewSettingsExtensions(settings: TextEditorSettings, bom: boolean): Ext
   ]
 }
 
+// Native selection on purpose (no drawSelection): CodeMirror paints its
+// selection layer behind the content, where an opaque active-line background
+// hides a one-line selection. The browser paints its selection above line
+// backgrounds and recolours the ink; styles.css owns the blue.
 function extensionsFor(mode: Props['mode']) {
   return [
     highlightSpecialChars(),
     history(),
-    drawSelection(),
     dropCursor(),
     indentOnInput(),
     syntaxHighlighting(highlight),
     bracketMatching(),
-    rectangularSelection(),
-    crosshairCursor(),
     keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
     // JSON gets its own grammar; plain text gets none, so there is nothing to
     // mistake ordinary prose for code

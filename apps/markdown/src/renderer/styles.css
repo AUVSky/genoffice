@@ -14,6 +14,10 @@
   --md-on-accent: #ffffff;
   --md-selection: color-mix(in srgb, var(--accent) 10%, transparent);
   --md-text-selection: color-mix(in srgb, var(--accent) 32%, transparent);
+  /* Text tab's native selection: a solid blue with white ink, like Notepad's
+   * system highlight; drawn by the browser above the active-line background. */
+  --text-selection-bg: #2f6fd6;
+  --text-selection-ink: #ffffff;
   --md-focus: var(--accent);
   --md-node-outline: color-mix(in srgb, var(--accent) 60%, transparent);
   --md-focus-ring: rgb(35 36 37 / 20%);
@@ -52,6 +56,8 @@
   --md-on-accent: #ffffff;
   --md-selection: color-mix(in srgb, var(--accent) 20%, transparent);
   --md-text-selection: color-mix(in srgb, var(--accent) 40%, transparent);
+  --text-selection-bg: #2f5f9e;
+  --text-selection-ink: #ffffff;
   --md-focus: var(--accent);
   --md-node-outline: color-mix(in srgb, var(--accent) 70%, transparent);
   --md-focus-ring: rgb(228 228 228 / 25%);
@@ -1757,6 +1763,15 @@ div.tiptap-mathematics-render {
 .source-editor .cm-editor,
 .source-editor .cm-scroller {
   min-width: 0;
+}
+
+/* Text tab: let the browser paint the native selection. CodeMirror's drawn
+ * selection sits behind the content, so an opaque active-line background hid
+ * a one-line selection entirely (genoffice text editor); native selection
+ * paints above it and also recolours the ink, matching Notepad/Sublime. */
+.source-editor .cm-content ::selection {
+  background-color: var(--text-selection-bg);
+  color: var(--text-selection-ink);
 }
 
 /* ---- Text tab: view controls, hidden characters, go-to-line ---- */
