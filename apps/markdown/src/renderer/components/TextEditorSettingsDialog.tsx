@@ -3,6 +3,7 @@ import { useI18n } from '../i18n/locale'
 import {
   TEXT_FONT_OPTIONS,
   TEXT_LINE_HEIGHTS,
+  TEXT_MINIMAP_WIDTHS,
   TEXT_TAB_SIZES,
   textEditorPlatform,
   textFontOptionsFor,
@@ -18,6 +19,10 @@ type BooleanSetting =
   | 'wordWrap'
   | 'showWhitespace'
   | 'minimap'
+  | 'fontLigatures'
+  | 'matchBrackets'
+  | 'highlightSelectionMatches'
+  | 'showStatusBar'
 
 interface Props {
   settings: TextEditorSettings
@@ -176,17 +181,36 @@ export function TextEditorSettingsDialog({ settings, onChange, onReset, onClose 
               <option value="tabs">{t('textSettingsTabs')}</option>
             </select>
           </label>
+
+          <label className="text-settings-row">
+            <span className="text-settings-label">{t('textSettingsMinimapWidth')}</span>
+            <select
+              value={settings.minimapWidth}
+              disabled={!settings.minimap}
+              onChange={(event) => onChange({ minimapWidth: Number(event.target.value) })}
+            >
+              {TEXT_MINIMAP_WIDTHS.map((width) => (
+                <option key={width} value={width}>
+                  {width} px
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
 
         <div className="text-settings-checks">
           {checkbox('lineNumbers', t('textSettingsLineNumbers'))}
           {checkbox('highlightActiveLine', t('textSettingsActiveLine'))}
           {checkbox('autoCloseBrackets', t('textSettingsAutoClose'))}
+          {checkbox('matchBrackets', t('textSettingsMatchBrackets'))}
+          {checkbox('highlightSelectionMatches', t('textSettingsSelectionMatches'))}
+          {checkbox('fontLigatures', t('textSettingsLigatures'))}
           {checkbox('wordWrap', t('textWordWrap'))}
           {checkbox('showWhitespace', t('textShowWhitespace'))}
           {checkbox('minimap', t('textSettingsMinimap'))}
           {checkbox('highlightTrailingWhitespace', t('textSettingsTrailing'))}
           {checkbox('scrollPastEnd', t('textSettingsScrollPastEnd'))}
+          {checkbox('showStatusBar', t('textSettingsStatusBar'))}
         </div>
 
         <div className="text-settings-actions">

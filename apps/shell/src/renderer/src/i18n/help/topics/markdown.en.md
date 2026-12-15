@@ -12,7 +12,7 @@ The Markdown editor opens .md / .markdown and .json, straight into source view, 
 - **Minimap**: a scaled overview on the right edge; click or drag it to jump. It can be turned off in Settings.
 - **Command palette**: Cmd/Ctrl+Shift+P opens it; type to filter and press Enter to run a command (find, line operations, multi-cursor, font size and more).
 - **Text menu**: convert between UTF-8 / UTF-8 BOM / UTF-16 LE / UTF-16 BE / GB18030 / Big5 / Shift-JIS / Windows-1252 / ISO-8859-1, or reopen the file with another encoding; switch line endings between LF / CRLF / CR; Convert holds indentation, case, trailing whitespace, sorting and de-duplication, and Lines holds duplicate, delete and move up/down.
-- **Editor settings**: Settings on the right of the toolbar controls font, size, line height, tab width, indentation, line numbers, active-line highlight, bracket auto-close, word wrap, whitespace, minimap, trailing-whitespace highlight and scroll range; changes apply immediately and are remembered. Cmd/Ctrl + − / + also steps the font size, Cmd/Ctrl+0 resets it, and the status bar shows the current size.
+- **Editor settings**: **Text Settings** on the right of the toolbar controls font, size, line height, font ligatures, tab width, indentation, line numbers, active-line highlight, bracket auto-close, bracket matching, selection-match highlight, word wrap, whitespace, minimap and its width, trailing-whitespace highlight, scroll range and the status bar; changes apply immediately and are remembered. Cmd/Ctrl + − / + also steps the font size, Cmd/Ctrl+0 resets it, and the status bar shows the current size.
 
 ## The toolbar
 

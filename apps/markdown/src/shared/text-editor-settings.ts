@@ -16,6 +16,14 @@ export interface TextEditorSettings {
   showWhitespace: boolean
   /** scaled document overview on the right edge */
   minimap: boolean
+  /** minimap width in CSS pixels */
+  minimapWidth: number
+  /** ask the font for contextual ligatures */
+  fontLigatures: boolean
+  matchBrackets: boolean
+  /** highlight other occurrences of the selected text */
+  highlightSelectionMatches: boolean
+  showStatusBar: boolean
 }
 
 export type TextEditorPlatform = 'darwin' | 'win32' | 'linux'
@@ -82,6 +90,7 @@ export function textEditorPlatform(): TextEditorPlatform {
 
 export const TEXT_LINE_HEIGHTS = [1.2, 1.4, 1.6, 1.8, 2] as const
 export const TEXT_TAB_SIZES = [2, 4, 8] as const
+export const TEXT_MINIMAP_WIDTHS = [56, 84, 112] as const
 
 export const DEFAULT_TEXT_EDITOR_SETTINGS: TextEditorSettings = {
   fontId: 'system',
@@ -97,6 +106,11 @@ export const DEFAULT_TEXT_EDITOR_SETTINGS: TextEditorSettings = {
   wordWrap: true,
   showWhitespace: true,
   minimap: true,
+  minimapWidth: 84,
+  fontLigatures: false,
+  matchBrackets: true,
+  highlightSelectionMatches: true,
+  showStatusBar: true,
 }
 
 export const TEXT_EDITOR_SETTINGS_KEY = 'mdapp.textEditorSettings'
@@ -161,6 +175,18 @@ export function normalizeTextEditorSettings(raw: unknown): TextEditorSettings {
     wordWrap: bool(value.wordWrap, DEFAULT_TEXT_EDITOR_SETTINGS.wordWrap),
     showWhitespace: bool(value.showWhitespace, DEFAULT_TEXT_EDITOR_SETTINGS.showWhitespace),
     minimap: bool(value.minimap, DEFAULT_TEXT_EDITOR_SETTINGS.minimap),
+    minimapWidth: nearestOption(
+      value.minimapWidth,
+      TEXT_MINIMAP_WIDTHS,
+      DEFAULT_TEXT_EDITOR_SETTINGS.minimapWidth,
+    ),
+    fontLigatures: bool(value.fontLigatures, DEFAULT_TEXT_EDITOR_SETTINGS.fontLigatures),
+    matchBrackets: bool(value.matchBrackets, DEFAULT_TEXT_EDITOR_SETTINGS.matchBrackets),
+    highlightSelectionMatches: bool(
+      value.highlightSelectionMatches,
+      DEFAULT_TEXT_EDITOR_SETTINGS.highlightSelectionMatches,
+    ),
+    showStatusBar: bool(value.showStatusBar, DEFAULT_TEXT_EDITOR_SETTINGS.showStatusBar),
   }
 }
 

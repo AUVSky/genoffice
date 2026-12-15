@@ -1620,7 +1620,7 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
               <button
                 type="button"
                 className="text-tool-btn"
-                title={t('textSettings')}
+                title={t('textSettingsTitle')}
                 onClick={() => setSettingsOpen(true)}
               >
                 {t('textSettings')}
@@ -1692,7 +1692,8 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
               )}
             </>
           )}
-          <footer className="status-bar">
+          {(!forceText || editorSettings.showStatusBar) && (
+            <footer className="status-bar">
             <div className="status-left">
               {imageExportStatus && (
                 <span className="status-item status-export" role="status">
@@ -1782,7 +1783,8 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
                 </>
               )}
             </div>
-          </footer>
+            </footer>
+          )}
         </div>
       </div>
       {!sourceMode && (

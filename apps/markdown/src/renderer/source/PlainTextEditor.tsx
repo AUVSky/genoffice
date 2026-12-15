@@ -41,7 +41,11 @@ import {
   undo,
   undoDepth,
 } from '@codemirror/commands'
-import { selectNextOccurrence, selectSelectionMatches } from '@codemirror/search'
+import {
+  highlightSelectionMatches,
+  selectNextOccurrence,
+  selectSelectionMatches,
+} from '@codemirror/search'
 import {
   HighlightStyle,
   bracketMatching,
@@ -282,6 +286,7 @@ function settingsTheme(settings: TextEditorSettings): Extension {
       fontFamily: fontStack(settings.fontId),
       fontSize: `${settings.fontSize}px`,
       lineHeight: String(settings.lineHeight),
+      fontVariantLigatures: settings.fontLigatures ? 'contextual' : 'none',
     },
   })
 }
@@ -291,6 +296,8 @@ function viewSettingsExtensions(settings: TextEditorSettings, bom: boolean): Ext
     ...(settings.lineNumbers ? [lineNumbers(), highlightActiveLineGutter()] : []),
     ...(settings.highlightActiveLine ? [highlightActiveLine()] : []),
     ...(settings.autoCloseBrackets ? [closeBrackets()] : []),
+    ...(settings.matchBrackets ? [bracketMatching()] : []),
+    ...(settings.highlightSelectionMatches ? [highlightSelectionMatches()] : []),
     EditorState.tabSize.of(settings.tabSize),
     indentUnit.of(settings.indentWithTabs ? '\t' : ' '.repeat(settings.tabSize)),
     ...(settings.wordWrap ? [EditorView.lineWrapping] : []),
@@ -312,7 +319,6 @@ function extensionsFor(mode: Props['mode']) {
     dropCursor(),
     indentOnInput(),
     syntaxHighlighting(highlight),
-    bracketMatching(),
     EditorState.allowMultipleSelections.of(true),
     multiSelectionField,
     multiCursorPlugin,
@@ -408,7 +414,7 @@ export const PlainTextEditor = forwardRef<PlainTextEditorHandle, Props>(function
       controller.destroy()
       if (minimapControllerRef.current === controller) minimapControllerRef.current = null
     }
-  }, [settings.minimap, mode])
+  }, [settings.minimap, settings.minimapWidth, mode])
 
   useImperativeHandle(ref, () => ({
     setDoc(text) {
@@ -532,7 +538,12 @@ export const PlainTextEditor = forwardRef<PlainTextEditorHandle, Props>(function
     <>
       <div ref={hostRef} className={className} />
       {settings.minimap && (
-        <canvas ref={minimapRef} className="text-minimap" aria-hidden="true" />
+        <canvas
+          ref={minimapRef}
+          className="text-minimap"
+          aria-hidden="true"
+          style={{ flex: `0 0 ${settings.minimapWidth}px`, width: settings.minimapWidth }}
+        />
       )}
     </>
   )

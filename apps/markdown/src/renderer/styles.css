@@ -1799,6 +1799,11 @@ div.tiptap-mathematics-render {
   color: inherit !important;
 }
 
+/* Other occurrences of the selected word, like Sublime's selection marks. */
+.source-editor .cm-selectionMatch {
+  background-color: var(--md-selection);
+}
+
 .cm-multiCursorLayer {
   position: absolute;
   inset: 0;

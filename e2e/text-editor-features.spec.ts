@@ -19,6 +19,39 @@ async function openTextFile(name: string, lines: string[]) {
 }
 
 test.describe('Text tab editor features', () => {
+  test('the toolbar entry is Text Settings and controls minimap and status bar', async () => {
+    const { launched, page } = await openTextFile('settings.txt', ['one', 'two', 'three'])
+    try {
+      const settingsButton = page.locator('.text-toolbar button', { hasText: 'Text Settings' })
+      await expect(settingsButton).toHaveCount(1)
+      await settingsButton.click()
+
+      const dialog = page.locator('.text-settings-dialog')
+      await expect(dialog).toBeVisible()
+
+      const minimap = dialog
+        .locator('.text-settings-check', { hasText: /^Minimap$/ })
+        .locator('input')
+      await expect(minimap).toBeChecked()
+      await minimap.uncheck()
+      await expect(page.locator('.text-minimap')).toHaveCount(0)
+
+      const statusBar = dialog
+        .locator('.text-settings-check', { hasText: /^Show status bar$/ })
+        .locator('input')
+      await expect(statusBar).toBeChecked()
+      await statusBar.uncheck()
+      await expect(page.locator('.status-bar')).toHaveCount(0)
+
+      await statusBar.check()
+      await expect(page.locator('.status-bar')).toHaveCount(1)
+      await minimap.check()
+      await expect(page.locator('.text-minimap')).toHaveCount(1)
+    } finally {
+      await closeAndSaveVideo(launched, 'text-features-settings')
+    }
+  })
+
   test('multi-cursor edits every caret position', async () => {
     const { launched, page } = await openTextFile('multi.txt', [
       'alpha one',
@@ -94,6 +127,7 @@ test.describe('Text tab editor features', () => {
 
       // the palette can turn the minimap off and back on
       await input.fill('minimap')
+      await expect(page.locator('.text-palette-item')).toHaveCount(1)
       await expect(page.locator('.text-palette-item').first()).toContainText(/minimap/i)
       await page.keyboard.press('Enter')
       await expect(palette).toHaveCount(0)
@@ -101,6 +135,7 @@ test.describe('Text tab editor features', () => {
 
       await page.keyboard.press('ControlOrMeta+Shift+p')
       await page.locator('.text-palette-input').fill('minimap')
+      await expect(page.locator('.text-palette-item')).toHaveCount(1)
       await page.keyboard.press('Enter')
       await expect(page.locator('.text-minimap')).toHaveCount(1)
 

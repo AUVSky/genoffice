@@ -29,6 +29,10 @@ describe('text editor settings', () => {
       wordWrap: true,
       showWhitespace: true,
       minimap: true,
+      minimapWidth: 84,
+      matchBrackets: true,
+      highlightSelectionMatches: true,
+      showStatusBar: true,
     })
   })
 
@@ -83,6 +87,13 @@ describe('text editor settings', () => {
 
     storage.values.set(TEXT_EDITOR_SETTINGS_KEY, '{not json')
     expect(loadTextEditorSettings(storage)).toEqual(DEFAULT_TEXT_EDITOR_SETTINGS)
+  })
+
+  it('keeps the minimap width on a preset and defaults unknown toggles', () => {
+    expect(normalizeTextEditorSettings({ minimapWidth: 100 }).minimapWidth).toBe(112)
+    expect(normalizeTextEditorSettings({ minimapWidth: 1 }).minimapWidth).toBe(56)
+    expect(normalizeTextEditorSettings({ fontLigatures: 'yes' }).fontLigatures).toBe(false)
+    expect(normalizeTextEditorSettings({ showStatusBar: false }).showStatusBar).toBe(false)
   })
 
   it('offers the faces each desktop actually ships', () => {
