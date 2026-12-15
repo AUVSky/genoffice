@@ -35,7 +35,7 @@ import {
   textEncodingLabel,
   type TextEncoding,
 } from '../shared/text-encoding'
-import type { TextCommand } from '../shared/text-command'
+import type { TextCommand, TextTransformAction } from '../shared/text-command'
 import {
   DEFAULT_TEXT_EDITOR_SETTINGS,
   loadTextEditorSettings,
@@ -44,6 +44,10 @@ import {
   type TextEditorSettings,
 } from '../shared/text-editor-settings'
 import { TextEditorSettingsDialog } from './components/TextEditorSettingsDialog'
+import {
+  TextCommandPalette,
+  type TextPaletteCommandId,
+} from './components/TextCommandPalette'
 import {
   PlainTextEditor,
   type PlainTextEditorHandle,
@@ -168,6 +172,7 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
     loadTextEditorSettings(),
   )
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [paletteOpen, setPaletteOpen] = useState(false)
   const updateEditorSettings = useCallback((patch: Partial<TextEditorSettings>) => {
     setEditorSettings((previous) => {
       const next = normalizeTextEditorSettings({ ...previous, ...patch })
@@ -182,7 +187,10 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
   }, [])
   /** forced Text tabs honour the Show whitespace choice; other source views keep it off */
   const plainTextSettings = useMemo(
-    () => (forceText ? editorSettings : { ...editorSettings, showWhitespace: false }),
+    () =>
+      forceText
+        ? editorSettings
+        : { ...editorSettings, showWhitespace: false, minimap: false },
     [editorSettings, forceText],
   )
   const [sourceFormat, setSourceFormat] = useState<SourceTextFormat>({
@@ -1075,6 +1083,10 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
   }, [sourceMode])
 
   useEffect(() => {
+    if (!sourceMode || !forceText) setPaletteOpen(false)
+  }, [sourceMode, forceText])
+
+  useEffect(() => {
     const offExport = window.markdownApi.onExportRequest((format) => void runExport(format))
     const offPrint = window.markdownApi.onPrintRequest(() => void printDoc())
     return () => {
@@ -1131,6 +1143,59 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
     if (!Number.isFinite(line)) return
     if (sourceRef.current?.goToLine(line)) setGotoOpen(false)
   }, [gotoValue])
+
+  const paletteCommands = useMemo<Partial<Record<TextPaletteCommandId, () => void>>>(() => {
+    if (!sourceMode || !forceText) return {}
+    const transform = (action: TextTransformAction) => () => {
+      sourceRef.current?.applyTransform(action)
+    }
+    const multiCursor = (action: Parameters<PlainTextEditorHandle['runMultiCursor']>[0]) => () => {
+      sourceRef.current?.runMultiCursor(action)
+    }
+    return {
+      save: () => void doSave('save'),
+      'save-as': () => void doSave('saveAs'),
+      find: () => openFind(false),
+      replace: () => openFind(true),
+      goto: openGoto,
+      'word-wrap': toggleWordWrap,
+      whitespace: toggleWhitespace,
+      minimap: () => updateEditorSettings({ minimap: !editorSettings.minimap }),
+      settings: () => setSettingsOpen(true),
+      undo: () => sourceRef.current?.undo(),
+      redo: () => sourceRef.current?.redo(),
+      'select-all': multiCursor('select-all'),
+      'add-cursor-above': multiCursor('add-cursor-above'),
+      'add-cursor-below': multiCursor('add-cursor-below'),
+      'select-next': multiCursor('select-next-occurrence'),
+      'select-all-matches': multiCursor('select-all-occurrences'),
+      'simplify-selection': multiCursor('simplify-selection'),
+      'duplicate-line': transform('duplicate-line'),
+      'delete-line': transform('delete-line'),
+      'move-line-up': transform('move-line-up'),
+      'move-line-down': transform('move-line-down'),
+      uppercase: transform('uppercase'),
+      lowercase: transform('lowercase'),
+      'sort-asc': transform('sort-asc'),
+      'sort-desc': transform('sort-desc'),
+      dedupe: transform('dedupe'),
+      'zoom-in': () => stepFontSize(1),
+      'zoom-out': () => stepFontSize(-1),
+      'zoom-reset': resetFontSize,
+    }
+  }, [
+    sourceMode,
+    forceText,
+    doSave,
+    openFind,
+    openGoto,
+    toggleWordWrap,
+    toggleWhitespace,
+    updateEditorSettings,
+    editorSettings.minimap,
+    stepFontSize,
+    resetFontSize,
+  ])
 
   /** Re-decode the open file with another encoding (or set the save encoding for an untitled buffer). */
   const switchEncoding = useCallback(
@@ -1327,6 +1392,9 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
       if (key === 's') {
         event.preventDefault()
         void doSave(event.shiftKey ? 'saveAs' : 'save')
+      } else if (key === 'p' && event.shiftKey && sourceMode && forceText) {
+        event.preventDefault()
+        setPaletteOpen(true)
       } else if (key === 'p' && !event.shiftKey) {
         event.preventDefault()
         void printDoc()
@@ -1725,6 +1793,12 @@ export default function App({ forceText = false }: { forceText?: boolean }) {
           ref={wikiSuggestMenuRef}
           state={wikiSuggestState}
           onDismiss={() => setWikiSuggestState(null)}
+        />
+      )}
+      {paletteOpen && sourceMode && forceText && (
+        <TextCommandPalette
+          commands={paletteCommands}
+          onClose={() => setPaletteOpen(false)}
         />
       )}
       {settingsOpen && forceText && (

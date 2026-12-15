@@ -14,6 +14,8 @@ export interface TextEditorSettings {
   wordWrap: boolean
   /** spaces, tabs, line endings and BOM */
   showWhitespace: boolean
+  /** scaled document overview on the right edge */
+  minimap: boolean
 }
 
 export type TextEditorPlatform = 'darwin' | 'win32' | 'linux'
@@ -94,6 +96,7 @@ export const DEFAULT_TEXT_EDITOR_SETTINGS: TextEditorSettings = {
   highlightTrailingWhitespace: false,
   wordWrap: true,
   showWhitespace: true,
+  minimap: true,
 }
 
 export const TEXT_EDITOR_SETTINGS_KEY = 'mdapp.textEditorSettings'
@@ -157,6 +160,7 @@ export function normalizeTextEditorSettings(raw: unknown): TextEditorSettings {
     ),
     wordWrap: bool(value.wordWrap, DEFAULT_TEXT_EDITOR_SETTINGS.wordWrap),
     showWhitespace: bool(value.showWhitespace, DEFAULT_TEXT_EDITOR_SETTINGS.showWhitespace),
+    minimap: bool(value.minimap, DEFAULT_TEXT_EDITOR_SETTINGS.minimap),
   }
 }
 

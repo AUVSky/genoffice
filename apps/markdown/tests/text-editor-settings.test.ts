@@ -28,6 +28,7 @@ describe('text editor settings', () => {
       lineNumbers: true,
       wordWrap: true,
       showWhitespace: true,
+      minimap: true,
     })
   })
 

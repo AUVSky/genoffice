@@ -1765,6 +1765,20 @@ div.tiptap-mathematics-render {
   min-width: 0;
 }
 
+/* Text tab minimap: a fixed-width column beside the CodeMirror host. */
+.source-editor > .text-minimap {
+  flex: 0 0 84px;
+  display: block;
+  width: 84px;
+  height: 100%;
+  min-height: 0;
+  align-self: stretch;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  cursor: pointer;
+  touch-action: none;
+}
+
 /* Text tab: let the browser paint the native selection. CodeMirror's drawn
  * selection sits behind the content, so an opaque active-line background hid
  * a one-line selection entirely (genoffice text editor); native selection
@@ -1772,6 +1786,39 @@ div.tiptap-mathematics-render {
 .source-editor .cm-content ::selection {
   background-color: var(--text-selection-bg);
   color: var(--text-selection-ink);
+}
+
+/* Multi-cursor: the primary range is the native selection above; every other
+ * range gets a mark so it stays visible over the active-line background. */
+.cm-multi-selection {
+  background-color: var(--text-selection-bg);
+  color: var(--text-selection-ink);
+}
+
+.cm-multi-selection * {
+  color: inherit !important;
+}
+
+.cm-multiCursorLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.cm-multiCursor {
+  position: absolute;
+  width: 1.5px;
+  margin-left: -0.75px;
+  background: var(--text);
+  animation: cm-multi-cursor-blink 1.2s steps(1) infinite;
+}
+
+@keyframes cm-multi-cursor-blink {
+  50% {
+    opacity: 0;
+  }
 }
 
 /* ---- Text tab: view controls, hidden characters, go-to-line ---- */
@@ -1902,6 +1949,76 @@ div.tiptap-mathematics-render {
   align-items: center;
   justify-content: center;
   background: var(--text-settings-dim);
+}
+
+.text-palette-backdrop {
+  align-items: flex-start;
+  padding-top: 76px;
+}
+
+.text-palette {
+  box-sizing: border-box;
+  width: 560px;
+  max-width: calc(100vw - 48px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  box-shadow: 0 12px 40px var(--md-shadow-color);
+}
+
+.text-palette-input {
+  height: 38px;
+  padding: 0 12px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  outline: none;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.text-palette-list {
+  max-height: min(420px, 60vh);
+  overflow-y: auto;
+  padding: 4px;
+}
+
+.text-palette-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.text-palette-item.active {
+  background: var(--accent-soft);
+}
+
+.text-palette-item kbd {
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 11px;
+}
+
+.text-palette-empty {
+  padding: 16px 10px;
+  color: var(--text-muted);
+  font-size: 12px;
+  text-align: center;
 }
 
 .text-settings-dialog {

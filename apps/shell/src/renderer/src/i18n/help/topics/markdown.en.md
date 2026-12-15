@@ -8,8 +8,11 @@ The Markdown editor opens .md / .markdown and .json, straight into source view, 
 - **Saving**: byte-faithful — BOM, CRLF and the presence of a trailing newline are preserved; an unmodified save does not rewrite the file.
 - **Find & replace**: ctrl+F searches the source; Replace All writes back.
 - **.txt Text tab**: spaces, tabs and a BOM are visible, while line ends stay free of LF/CRLF labels; the toolbar carries Find, Go to Line, Word Wrap and Show Whitespace, and the status bar reports Ln/Col, line endings and encoding. Selected text paints a solid blue highlight with white ink in both light and dark themes.
+- **Multiple cursors and columns**: Ctrl/Cmd-click adds a cursor, Alt-drag makes a rectangular column selection; Cmd/Ctrl+D selects the next occurrence, Cmd/Ctrl+Shift+L selects every occurrence, and Esc collapses the cursors.
+- **Minimap**: a scaled overview on the right edge; click or drag it to jump. It can be turned off in Settings.
+- **Command palette**: Cmd/Ctrl+Shift+P opens it; type to filter and press Enter to run a command (find, line operations, multi-cursor, font size and more).
 - **Text menu**: convert between UTF-8 / UTF-8 BOM / UTF-16 LE / UTF-16 BE / GB18030 / Big5 / Shift-JIS / Windows-1252 / ISO-8859-1, or reopen the file with another encoding; switch line endings between LF / CRLF / CR; Convert holds indentation, case, trailing whitespace, sorting and de-duplication, and Lines holds duplicate, delete and move up/down.
-- **Editor settings**: Settings on the right of the toolbar controls font, size, line height, tab width, indentation, line numbers, active-line highlight, bracket auto-close, word wrap, whitespace, trailing-whitespace highlight and scroll range; changes apply immediately and are remembered. Cmd/Ctrl + − / + also steps the font size, Cmd/Ctrl+0 resets it, and the status bar shows the current size.
+- **Editor settings**: Settings on the right of the toolbar controls font, size, line height, tab width, indentation, line numbers, active-line highlight, bracket auto-close, word wrap, whitespace, minimap, trailing-whitespace highlight and scroll range; changes apply immediately and are remembered. Cmd/Ctrl + − / + also steps the font size, Cmd/Ctrl+0 resets it, and the status bar shows the current size.
 
 ## The toolbar
 

@@ -1,5 +1,12 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
-import { Annotation, Compartment, EditorState, type Extension } from '@codemirror/state'
+import {
+  Annotation,
+  Compartment,
+  EditorState,
+  StateField,
+  type Extension,
+  type Range,
+} from '@codemirror/state'
 import {
   Decoration,
   EditorView,
@@ -7,23 +14,34 @@ import {
   lineNumbers,
   highlightActiveLine,
   dropCursor,
+  rectangularSelection,
+  crosshairCursor,
   highlightSpecialChars,
   highlightActiveLineGutter,
   highlightTrailingWhitespace,
   highlightWhitespace,
   scrollPastEnd,
+  ViewPlugin,
+  type Command,
+  type DecorationSet,
+  type ViewUpdate,
   WidgetType,
 } from '@codemirror/view'
 import {
+  addCursorAbove,
+  addCursorBelow,
   defaultKeymap,
   history,
   historyKeymap,
   indentWithTab,
   redo,
   redoDepth,
+  selectAll,
+  simplifySelection,
   undo,
   undoDepth,
 } from '@codemirror/commands'
+import { selectNextOccurrence, selectSelectionMatches } from '@codemirror/search'
 import {
   HighlightStyle,
   bracketMatching,
@@ -39,6 +57,7 @@ import type { TextMode } from '../../shared/text-mode'
 import type { TextTransformAction } from '../../shared/text-command'
 import { fontStack, type TextEditorSettings } from '../../shared/text-editor-settings'
 import { buildFindTarget, findHighlight } from './plain-find'
+import { attachMinimap, type MinimapController } from './text-minimap'
 import { transformBlock } from './text-transforms'
 
 /** Marks the load dispatch so replacing the buffer is not read back as a user edit */
@@ -76,6 +95,126 @@ function invisibleCharacterExtensions(show: boolean, bom: boolean): Extension {
   ]
 }
 
+/** One mark per selected line of every non-primary range; the primary range is
+ * the browser's own selection, which already paints blue and white. */
+const multiSelectionMark = Decoration.mark({ class: 'cm-multi-selection' })
+
+function buildMultiSelectionDecorations(state: EditorState): DecorationSet {
+  const { ranges, main } = state.selection
+  if (ranges.length < 2) return Decoration.none
+  const marks: Range<Decoration>[] = []
+  for (const range of ranges) {
+    if (range.eq(main) || range.empty) continue
+    const first = state.doc.lineAt(range.from).number
+    const last = state.doc.lineAt(range.to).number
+    for (let number = first; number <= last; number++) {
+      const line = state.doc.line(number)
+      const from = Math.max(range.from, line.from)
+      const to = Math.min(range.to, line.to)
+      if (to > from) marks.push(multiSelectionMark.range(from, to))
+    }
+  }
+  return Decoration.set(marks, true)
+}
+
+const multiSelectionField = StateField.define<DecorationSet>({
+  create: buildMultiSelectionDecorations,
+  update(decorations, transaction) {
+    if (!transaction.docChanged && !transaction.selection) return decorations
+    return buildMultiSelectionDecorations(transaction.state)
+  },
+  provide: (field) => EditorView.decorations.from(field),
+})
+
+/** Secondary carets are DOM overlays because the browser only draws the main one. */
+class MultiCursorLayer {
+  private readonly layer: HTMLDivElement
+  private readonly observer: ResizeObserver | null
+  private frame = 0
+  private readonly onScroll = () => this.schedule()
+
+  constructor(private readonly view: EditorView) {
+    this.layer = document.createElement('div')
+    this.layer.className = 'cm-multiCursorLayer'
+    this.layer.setAttribute('aria-hidden', 'true')
+    view.dom.appendChild(this.layer)
+    view.scrollDOM.addEventListener('scroll', this.onScroll, { passive: true })
+    this.observer =
+      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(this.onScroll)
+    this.observer?.observe(view.dom)
+    this.schedule()
+  }
+
+  update(update: ViewUpdate): void {
+    if (
+      update.selectionSet ||
+      update.docChanged ||
+      update.viewportChanged ||
+      update.focusChanged ||
+      update.geometryChanged
+    ) {
+      this.schedule()
+    }
+  }
+
+  destroy(): void {
+    if (this.frame) cancelAnimationFrame(this.frame)
+    this.view.scrollDOM.removeEventListener('scroll', this.onScroll)
+    this.observer?.disconnect()
+    this.layer.remove()
+  }
+
+  private schedule = (): void => {
+    if (this.frame) return
+    this.frame = requestAnimationFrame(() => {
+      this.frame = 0
+      this.render()
+    })
+  }
+
+  private render(): void {
+    const { ranges, main } = this.view.state.selection
+    this.layer.replaceChildren()
+    if (ranges.length < 2 || !this.view.hasFocus) return
+    const root = this.view.dom.getBoundingClientRect()
+    for (const range of ranges) {
+      if (range.eq(main)) continue
+      const coords = this.view.coordsAtPos(range.head)
+      if (!coords) continue
+      const caret = document.createElement('div')
+      caret.className = 'cm-multiCursor'
+      caret.style.left = `${coords.left - root.left}px`
+      caret.style.top = `${coords.top - root.top}px`
+      caret.style.height = `${Math.max(1, coords.bottom - coords.top)}px`
+      this.layer.appendChild(caret)
+    }
+  }
+}
+
+const multiCursorPlugin = ViewPlugin.fromClass(MultiCursorLayer)
+
+const multiCursorKeymap = keymap.of([
+  { key: 'Mod-d', run: selectNextOccurrence, preventDefault: true },
+  { key: 'Mod-Shift-l', run: selectSelectionMatches, preventDefault: true },
+])
+
+export type MultiCursorAction =
+  | 'add-cursor-above'
+  | 'add-cursor-below'
+  | 'select-next-occurrence'
+  | 'select-all-occurrences'
+  | 'select-all'
+  | 'simplify-selection'
+
+const multiCursorCommands: Record<MultiCursorAction, Command> = {
+  'add-cursor-above': addCursorAbove,
+  'add-cursor-below': addCursorBelow,
+  'select-next-occurrence': selectNextOccurrence,
+  'select-all-occurrences': selectSelectionMatches,
+  'select-all': selectAll,
+  'simplify-selection': simplifySelection,
+}
+
 export interface PlainTextEditorHandle {
   /** replace the buffer without marking the document dirty (the initial file load) */
   setDoc(text: string): void
@@ -89,6 +228,8 @@ export interface PlainTextEditorHandle {
   goToLine(line: number): boolean
   /** Text-menu edit: case, indentation, sorting, or a line operation */
   applyTransform(action: TextTransformAction): boolean
+  /** Sublime-style multi-cursor / selection command */
+  runMultiCursor(action: MultiCursorAction): boolean
 }
 
 export interface TextCursorPosition {
@@ -172,7 +313,13 @@ function extensionsFor(mode: Props['mode']) {
     indentOnInput(),
     syntaxHighlighting(highlight),
     bracketMatching(),
+    EditorState.allowMultipleSelections.of(true),
+    multiSelectionField,
+    multiCursorPlugin,
+    rectangularSelection(),
+    crosshairCursor(),
     keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
+    multiCursorKeymap,
     // JSON gets its own grammar; plain text gets none, so there is nothing to
     // mistake ordinary prose for code
     ...(mode === 'json' ? [json()] : []),
@@ -188,6 +335,8 @@ export const PlainTextEditor = forwardRef<PlainTextEditorHandle, Props>(function
   const hostRef = useRef<HTMLDivElement>(null)
   const viewRef = useRef<EditorView | null>(null)
   const findTargetRef = useRef<FindTarget | null>(null)
+  const minimapRef = useRef<HTMLCanvasElement>(null)
+  const minimapControllerRef = useRef<MinimapController | null>(null)
   const onChangeRef = useRef(onChange)
   onChangeRef.current = onChange
   const onCursorRef = useRef(onCursor)
@@ -215,6 +364,7 @@ export const PlainTextEditor = forwardRef<PlainTextEditorHandle, Props>(function
           viewSettingsCompartment.of(viewSettingsExtensions(settings, bom)),
           EditorView.contentAttributes.of({ spellcheck: 'false' }),
           EditorView.updateListener.of((update) => {
+            minimapControllerRef.current?.update(update)
             if (update.selectionSet || update.docChanged) reportCursor()
             // the load dispatch must not read back as a user edit
             if (update.transactions.some((tr) => tr.annotation(Loaded))) return
@@ -247,6 +397,18 @@ export const PlainTextEditor = forwardRef<PlainTextEditorHandle, Props>(function
       effects: viewSettingsCompartment.reconfigure(viewSettingsExtensions(settings, bom)),
     })
   }, [settings, bom, viewSettingsCompartment])
+
+  useEffect(() => {
+    const view = viewRef.current
+    const canvas = minimapRef.current
+    if (!view || !canvas) return
+    const controller = attachMinimap(view, canvas)
+    minimapControllerRef.current = controller
+    return () => {
+      controller.destroy()
+      if (minimapControllerRef.current === controller) minimapControllerRef.current = null
+    }
+  }, [settings.minimap, mode])
 
   useImperativeHandle(ref, () => ({
     setDoc(text) {
@@ -356,7 +518,22 @@ export const PlainTextEditor = forwardRef<PlainTextEditorHandle, Props>(function
       view.focus()
       return true
     },
+    runMultiCursor(action) {
+      const view = viewRef.current
+      if (!view) return false
+      const command = multiCursorCommands[action]
+      const handled = command(view)
+      view.focus()
+      return handled
+    },
   }))
 
-  return <div ref={hostRef} className={className} />
+  return (
+    <>
+      <div ref={hostRef} className={className} />
+      {settings.minimap && (
+        <canvas ref={minimapRef} className="text-minimap" aria-hidden="true" />
+      )}
+    </>
+  )
 })

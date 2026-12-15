@@ -17,6 +17,7 @@ type BooleanSetting =
   | 'highlightTrailingWhitespace'
   | 'wordWrap'
   | 'showWhitespace'
+  | 'minimap'
 
 interface Props {
   settings: TextEditorSettings
@@ -183,6 +184,7 @@ export function TextEditorSettingsDialog({ settings, onChange, onReset, onClose 
           {checkbox('autoCloseBrackets', t('textSettingsAutoClose'))}
           {checkbox('wordWrap', t('textWordWrap'))}
           {checkbox('showWhitespace', t('textShowWhitespace'))}
+          {checkbox('minimap', t('textSettingsMinimap'))}
           {checkbox('highlightTrailingWhitespace', t('textSettingsTrailing'))}
           {checkbox('scrollPastEnd', t('textSettingsScrollPastEnd'))}
         </div>
